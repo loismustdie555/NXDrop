@@ -31,6 +31,7 @@ void Settings::load(RawFs& fs) {
     askForNsp = value("ask_to_install_nsp", askForNsp, 1);
     wifi = value("wifi_transfer", wifi, 1);
     overWifi = value("save_transfer_over_wifi", overWifi, 1);
+    ownBackups = value("only_own_backups_never_shared", ownBackups, 1);
     if (const size_t at = ("\n" + s).find("\nlanguage="); at != std::string::npos) {
         const std::string code = s.substr(at + 9, s.find_first_of("\r\n", at) - at - 9);
         for (const Language& l : languages()) if (code == l.code) language = code;             // anything else: the console's
@@ -39,8 +40,8 @@ void Settings::load(RawFs& fs) {
 
 Err Settings::save(RawFs& fs) const {
     char b[320];
-    const int n = snprintf(b, sizeof b, "theme=%d\ninstall_to_system_memory=%d\ncheck_copied_files=%d\nprotect_system_folders=%d\nask_to_install_nsp=%d\nwifi_transfer=%d\nsave_transfer_over_wifi=%d\nlanguage=%s\n",
-                           int(theme), toSystemMemory, check, protect, askForNsp, wifi, overWifi, language.c_str());
+    const int n = snprintf(b, sizeof b, "theme=%d\ninstall_to_system_memory=%d\ncheck_copied_files=%d\nprotect_system_folders=%d\nask_to_install_nsp=%d\nwifi_transfer=%d\nsave_transfer_over_wifi=%d\nonly_own_backups_never_shared=%d\nlanguage=%s\n",
+                           int(theme), toSystemMemory, check, protect, askForNsp, wifi, overWifi, ownBackups, language.c_str());
     fs.mkdir("/switch");
     fs.mkdir(kDir);
     fs.removeFile(kNew);
@@ -127,13 +128,14 @@ void FileJobs::run(Kind k, std::vector<std::string> from, std::string to) {
 
 // ---- all together ----
 
-Core::Core(RawFs& f, std::function<Err(bool, std::unique_ptr<Target>&, std::string*)> target, SaveSystem& saveSystem, SaveLink::Maker nearby, WebHost& host)
+Core::Core(RawFs& f, std::function<Err(bool, std::unique_ptr<Target>&, std::string*)> target, SaveSystem& saveSystem, SaveLink::Maker nearby, WebHost& host, Packer::Maker shelf)
     : fs(f), checker(f, hub), sd(f, &checker),
-      installer([this, target](std::unique_ptr<Target>& t, std::string* why) { return target(toSystem, t, why); }, sd, hub), drop(installer),
+      installer([this, target](std::unique_ptr<Target>& t, std::string* why) { return target(toSystem, t, why); }, sd, hub), drop(installer), packer(std::move(shelf), sd),
       saves(f, saveSystem), link(saves, std::move(nearby)), saveDrive(saves, sd), webHost(host), web({&sd, &drop, &saveDrive}, hub, f, host) {
     settings.load(fs);
     jobs = std::make_unique<FileJobs>(sd, [this](const std::string& d) { changed(d); });
     installer.onCardChanged = [this](const std::string& d) { changed(d); };
+    packer.onCardChanged = [this](const std::string& d) { changed(d); };
     sd.onArrived = [this](const std::string& p) { if (askNsp && isTitleFile(p)) installer.askAboutFile(p); };
     saves.onChanged = [this] { std::lock_guard g(mtpMutex); if (mtp) mtp->changed(&saveDrive, "/"); };
     web.changed = [this](Store* s, const std::string& d) { std::lock_guard g(mtpMutex); if (mtp) mtp->changed(s, d); };
@@ -167,6 +169,7 @@ Core::~Core() {
     space_.join();
     if (guard_.joinable()) guard_.join();
     web.stop();
+    packer.stop();
     jobs.reset();
     link.stop();
     saves.close();
@@ -176,6 +179,7 @@ void Core::apply() {
     setLanguage(settings.language.empty() ? consoleLanguage() : settings.language);
     toSystem = settings.toSystemMemory;
     checker.enabled = settings.check;
+    packer.check = settings.check;
     sd.protect = settings.protect;
     askNsp = settings.askForNsp;
 }

@@ -17,7 +17,7 @@ public:
     std::string startAfter;                 // a program to start once NXDrop has closed
 
 private:
-    enum Page { Usb, Wifi, SavesPage, Files, Options, About, kPages };
+    enum Page { Usb, Wifi, SavesPage, GamesPage, Files, Options, About, kPages };
     struct Look { Color back, side, text, dim, line, accent, field, focusA, focusB, box, good, bad, warn, bar; bool dark; };
     struct Button { std::string text; std::function<void()> act; bool danger = false; bool disabled = false; };
     struct Choice { std::string icon, text; std::function<void()> act; bool danger = false; };
@@ -55,6 +55,10 @@ private:
     void languageMenu();
     void aboutPage(Rect r, bool active);
     void troubleBox();
+    void gamesPage(Rect r, bool active);    // gamespage.cpp
+    void packBox();
+    void packChoice(const Packer::View& v);
+    void askBackup(u64 game);
     // saves (savespage.cpp)
     void savesPage(Rect r, bool active);
     void backupList(Rect r, bool active);
@@ -144,6 +148,16 @@ private:
     bool linkNames_ = false;
     struct OtherGame { bool sending = false; std::string there; };
     std::unique_ptr<OtherGame> otherGame_;  // the box that explains why two consoles can't meet
+
+    std::vector<Game> games_;
+    u32 gamesSeen_ = 0;
+    int gameCur_ = 0, packFocus_ = -1;      // -1: the button that goes on
+    float gameScroll_ = 0;
+    Wanted wanted_;
+    u64 packSize_ = 0;
+    std::pair<u64, int> packSizeOf_{0, -1};
+    u32 cardSeen_ = 0;                      // the game card in the slot
+    double cardAt_ = 0, cardNew_ = 0;
 
     int wifiCur_ = 0;
     double pageSince_ = 0, nintendoAt_ = -100;

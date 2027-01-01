@@ -24,7 +24,7 @@ Linux, devkitPro with `switch-dev switch-sdl2 switch-sdl2_ttf switch-sdl2_image 
 |---|---|
 | `core` | rules for files, checking, two-thread copying, job list, text. Runs on a PC too |
 | `mtp` | the file protocol: `responder.cpp` answers the PC, `transport.hpp` is the cable |
-| `install` | reading the four kinds of file (`nsp.cpp`), unpacking (`ncz.cpp`), checking, the question, installing. `Target` is the console's side |
+| `install` | reading the four kinds of file (`nsp.cpp`), unpacking (`ncz.cpp`), checking, the question, installing. `Target` is the console's side. `pack.cpp` makes a backup of a title; there `Shelf` is the console's side |
 | `saves` | `work.cpp` packs, checks and puts back a save, `saves.cpp` is the list and the order of work, `link.cpp` console to console, `drive.cpp` the drive "Game Saves" |
 | `web` | files over Wi-Fi: `web.cpp` is the server, the page is `romfs/web/index.html` |
 | `qr` | Project Nayuki's QR code generator, unchanged |

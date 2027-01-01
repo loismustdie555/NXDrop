@@ -3,6 +3,15 @@
 # release.sh          -> out/NXDrop.nro, out/NXDrop Saves.exe, out/NXDrop-VERSION-source.tar.gz, out/NXDrop.elf.xz
 set -euo pipefail
 cd "$(dirname "$0")/.."; V=$(cat VERSION); START=$(date +%s)
+python3 - <<'P' || { echo "STOPPED: a form for GitHub"; exit 1; }
+# GitHub rejects a whole form without a word if one text in it is empty.
+import glob, json
+def texts(x): return [x] if isinstance(x, str) else [t for y in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else []) for t in texts(y)]
+for f in glob.glob('.github/ISSUE_TEMPLATE/*.yml'):
+    for l in open(f, encoding='utf-8'):
+        if l.startswith('  - '): assert all(t.strip() for t in texts(json.loads(l[4:]))), f + ': an empty text'
+        elif ': "' in l: assert len(l.split(': "', 1)[1].strip().strip('"')) > 2, f + ': too short: ' + l
+P
 python3 tools/languages.py check || { echo "STOPPED: languages"; exit 1; }
 make clean >/dev/null; make -j"$(nproc)" > build.log 2>&1 || { grep -E "error|Error|undefined" build.log | tail; echo "STOPPED: the program doesn't compile"; exit 1; }
 if grep -q "warning:" build.log; then grep -A3 "warning:" build.log; echo "STOPPED: compiler warnings"; exit 1; fi
@@ -21,7 +30,7 @@ assert b'selftest' not in d and b'usb: connected, speed' in d and b'ncm: %x' in 
 P
 if grep -rnE "LaunchApplication|RequestToLaunch|pmshellLaunch|nsLaunch" source; then echo "STOPPED: NXDrop must never start a title by itself"; exit 1; fi
 SEEN=$(mktemp); export NXD_SEEN=$SEEN
-make -C tests check > tests.log 2>&1 || { grep -E "WRONG|FAULTS" tests.log; echo "STOPPED: tests"; exit 1; }
+make -C tests check > tests.log 2>&1 || { grep -E "WRONG|FAULTS|error" tests.log | cut -c1-300 || tail -n 5 tests.log | cut -c1-300; echo "STOPPED: tests"; exit 1; }
 grep -E "[1-9][0-9]+ checks, 0 wrong" tests.log
 timeout 400 make -C tests web > web.log 2>&1 || { tail web.log; echo "STOPPED: files over Wi-Fi"; exit 1; }
 grep "^web:" web.log

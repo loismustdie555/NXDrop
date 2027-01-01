@@ -13,9 +13,13 @@ build/tests: tests.cpp $(NX) $(SRC) $(CORE) $(HDR) $(QR)
 build/saves: saves_test.cpp $(SRC) $(HDR) $(QR)
 	@mkdir -p build
 	g++ $(FLAGS) $(SAN) -o $@ saves_test.cpp $(SRC) $(QR) -lz -lzstd -lpthread
-check: build/tests build/saves
+build/pack: pack_test.cpp $(SRC) $(HDR) $(QR)
+	@mkdir -p build
+	g++ $(FLAGS) $(SAN) -o $@ pack_test.cpp $(SRC) $(QR) -lz -lzstd -lpthread
+check: build/tests build/saves build/pack
 	./build/tests
 	./build/saves
+	./build/pack
 sanitize:
 	@mkdir -p build
 	g++ $(FLAGS) -fsanitize=address,undefined -o build/tests-asan tests.cpp $(NX) $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread && ./build/tests-asan

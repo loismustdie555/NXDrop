@@ -22,6 +22,8 @@ static std::string g_typed = "My New Folder";
 namespace nxd::plat {
 Status status() { return {76, false, "9:45 PM"}; }
 bool darkTheme() { return g_dark; }
+static std::atomic<u32> g_gameCard{0};
+u32 gameCard() { return g_gameCard; }
 bool docked() { return false; }
 std::string systemVersion() { return "22.1.0"; }
 bool keyboard(const std::string&, const std::string&, std::string* o) { *o = g_typed; return true; }
@@ -77,7 +79,7 @@ struct Stage {
     int n = 0, faults = 0;
     std::vector<Gfx::Drawn> drawn;
     Stage(const std::string& d, const std::string& o, int h) : dir(d), out(o), hfs(d), icon(file("../assets/icon.jpg")),
-        core(hfs, [this](bool, std::unique_ptr<Target>& t, std::string*) { auto x = std::make_unique<IconTarget>(home); x->pic = icon; t = std::move(x); return Err::Ok; }, seed(sys, icon), [](bool, std::string*) { if (g_otherGame) return std::unique_ptr<Nearby>(new Stranger); return std::unique_ptr<Nearby>(new WifiNearby(std::vector<u32>{htonl(0x7F000001)})); }, web), scr(core, gfx) {
+        core(hfs, [this](bool, std::unique_ptr<Target>& t, std::string*) { auto x = std::make_unique<IconTarget>(home); x->pic = icon; t = std::move(x); return Err::Ok; }, seed(sys, icon), [](bool, std::string*) { if (g_otherGame) return std::unique_ptr<Nearby>(new Stranger); return std::unique_ptr<Nearby>(new WifiNearby(std::vector<u32>{htonl(0x7F000001)})); }, web, [this](std::unique_ptr<Shelf>& x, std::string*) { auto f = std::make_unique<FakeShelf>(home); f->picture = icon; x = std::move(f); return Err::Ok; }), scr(core, gfx) {
         core.me = {"Jonas's Switch", "Hazelfield", 0, 0};
         core.checker.wait = 0.05;
         core.web.ports = {u16(21000 + getpid() % 20000)};
@@ -93,7 +95,7 @@ struct Stage {
         int top = 0;
         for (const auto& d : drawn) top = std::max(top, d.layer);
         // Names of games and files may be longer than their place.
-        auto given = [](const std::string& s) { for (const char* x : {"Long Subtitle", "very long", "nobody would", "2026, the", "a name that goes", "/", ">", ".nsp", ".zip", "SDL2"}) if (s.find(x) != std::string::npos) return true; return false; };
+        auto given = [](const std::string& s) { for (const char* x : {"Long Subtitle", "very long", "nobody would", "2026, the", "a name that goes", "/", ">", ".nsp", ".xci", ".zip", "SDL2"}) if (s.find(x) != std::string::npos) return true; return false; };
         auto seen = [](const Gfx::Drawn& d) { Rect r = d.box; const float y0 = std::max(r.y, d.clip.y), y1 = std::min(r.y + r.h, d.clip.y + d.clip.h); return Rect{r.x, y0, r.w, y1 - y0}; };
         for (size_t i = 0; i < drawn.size(); i++) {
             const auto& d = drawn[i];
@@ -127,6 +129,31 @@ struct Stage {
         }
         return f;
     }
+    void side(int n) { tap(200, 88 + 14 + 76 * float(n) + 36); }                 // the list on the left
+    // Games for the page "Back Up Games", one of each kind.
+    void shelf() {
+        auto put = [&](NspMaker m, bool card = false) {
+            m.real = true;
+            const auto f = card ? NspMaker::cardImage(m.files(), false, 0) : m.make();
+            NspSink n(std::make_unique<FakeTarget>(home), f.size());
+            if (n.write(f.data(), f.size()) != Err::Ok || n.finish() != Err::Ok || n.install() != Err::Ok) { std::cout << "  no game: " << n.note() << "\n"; faults++; }
+        };
+        int seed = 50;
+        auto game = [&](int i, const char* name, int licence, int addons, bool update, bool card = false, bool base = true) {
+            NspMaker m;
+            m.id = 0x0100500000000000 + u64(i) * 0x10000; m.name = name; m.licence = licence; m.card = card; m.programSize = 400000 * size_t(i + 2); m.seed = seed++;
+            if (base) put(m, card);
+            m.card = false; m.seed = seed++;
+            if (update) { m.type = kPatch; m.version = 2 << 16; m.licence = 1; m.shown = "1.2.0"; m.programSize = 300000; put(m); }
+            for (int k = 1; k <= addons; k++) { m.type = kAddOn; m.addon = k; m.licence = k == 3 ? 2 : 0; m.programSize = 90000 * size_t(k); m.seed = seed++; put(m); }
+        };
+        game(0, "Hazelfield", 1, 2, true);
+        game(1, "Super Game Adventure: The Very Long Subtitle of the Second Part", 0, 4, true, true);
+        game(2, "Patinée Café ガラス", 2, 0, false);
+        { NspMaker m; m.real = m.card = true; m.id = 0x0100500000030000; m.name = "Kart Racer 9"; m.programSize = 900000; m.seed = seed++; putCard(home, {m}); }
+        game(4, "Island Days", 0, 1, true, false, false);
+        home.inflate = 9000;
+    }
     void press(u32 b) { Input i; i.pressed = i.held = b; scr.frame(i); scr.frame({}); }
     void tap(float x, float y) { Input i; i.touching = i.touchStart = true; i.x = x; i.y = y; scr.frame(i); Input e; e.touchEnd = true; e.x = x; e.y = y; scr.frame(e); scr.frame({}); }
     void drag(float x, float y0, float y1) { Input i; i.touching = i.touchStart = true; i.x = x; i.y = y0; scr.frame(i); i.touchStart = false; for (int k = 1; k <= 10; k++) { i.y = y0 + (y1 - y0) * float(k) / 10; scr.frame(i); } Input e; e.touchEnd = true; scr.frame(e); }
@@ -156,6 +183,7 @@ static int monkey(int seconds) {
     { NspMaker m; m.name = "Hazelfield"; const auto v = m.make(); std::ofstream(d + "/Games/good.nsp", std::ios::binary).write(reinterpret_cast<const char*>(v.data()), long(v.size())); }
     Stage s(d, "/tmp", 720);
     std::mt19937 r(unsigned(seconds) * 7u + 1);
+    s.shelf(); s.home.inflate = 1; s.core.settings.ownBackups = true;
     s.core.hub.setLink(Link::Connected, 2);
     long frames = 0;
     const char* names[] = {"", ".", "..", "a/b", "CON", "x", "y", "\xFF\xFE", "A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name"};
@@ -183,6 +211,7 @@ static int monkey(int seconds) {
         if (v.step == SaveLink::Looking && !v.peers.empty()) other.pick(v.peers[0].key);
         if (v.step == SaveLink::Choosing) other.choose(std::vector<bool>(v.offers.size(), true), std::vector<Uid>(v.offers.size(), Uid{1, 2}));
         if (r() % 700 == 0) other.stop();
+        if (r() % 300 == 0) { std::lock_guard g(s.home.m); s.home.failAt = std::array{"", "", "", "list", "read", "read later", "mark"}[r() % 7]; s.home.slow = int(r() % 3); plat::g_gameCard = r() % 3; }
         if (r() % 400 == 0) { std::lock_guard g(s.sys.m); s.sys.failAt = std::array{"", "", "commit", "read", "extend"}[r() % 5]; s.sys.running.clear(); if (r() % 3 == 0) s.sys.running = {0x0100500000010000}; }
     }
     other.stop();
@@ -240,7 +269,7 @@ int main(int argc, char** argv) {
     hub.state(j, JobState::Done);
     s.press(A); s.press(Down); s.press(Down);
     s.shot("history");
-    s.press(B); s.press(Down); s.press(Down); s.press(Down); s.press(A);
+    s.side(4); s.press(A);
     s.shot("files-root");
     for (int i = 0; i < 3; i++) s.press(Down);
     s.press(A);
@@ -270,14 +299,14 @@ int main(int argc, char** argv) {
     s.wait(0.5);
     s.shot("after-install");
     // settings, about
-    s.tap(200, 88 + 24 + 4 * 76 + 30); s.press(A); s.press(Down);
+    s.side(5); s.press(A); s.press(Down);
     s.shot("settings");
-    s.tap(200, 88 + 24 + 5 * 76 + 30);
+    s.side(6);
     s.shot("about");
     s.press(A); s.press(A); s.wait(0.2);
     s.shot("something-went-wrong");
     s.press(A); s.press(B);
-    s.tap(200, 88 + 24 + 3 * 76 + 30);
+    s.side(4);
     s.press(A);
     s.drag(800, 560, 300);
     s.shot("files-dragged");
@@ -287,9 +316,73 @@ int main(int argc, char** argv) {
     s.press(B);
     hub.state(z, JobState::Done);
 
+    // a file from an installed game
+    {
+        auto till = [&](auto f) { for (int i = 0; i < 800 && !f(); i++) s.wait(0.01); s.wait(0.05); };
+        auto step = [&] { return s.core.packer.view().step; };
+        auto ready = [&] { till([&] { return s.core.packer.generation() && !s.core.packer.loading(); }); };
+        { std::lock_guard g(s.home.m); s.home.records.clear(); s.home.installed.clear(); }
+        s.side(3); ready(); s.shot("games-none");
+        s.shelf();
+        s.side(0); s.side(3); s.wait(0.1); ready(); s.wait(0.2);
+        s.press(A);
+        s.shot("games");
+        s.press(A);
+        s.shot("games-agree");
+        s.press(A);                                                                             // the first button: no
+        if (step() != Packer::Off || s.core.settings.ownBackups) { std::cout << "  goes on without a yes\n"; s.faults++; }
+        s.press(A); s.press(Right); s.press(A); till([&] { return step() == Packer::Choose; });
+        s.shot("games-choose-game-card");
+        s.press(B); s.press(Down);
+        s.press(A); till([&] { return step() == Packer::Choose; });
+        s.shot("games-choose");
+        s.press(Up); s.press(A); s.press(Up); s.press(A);
+        s.shot("games-choose-xci-without-addons");
+        s.press(B);
+        s.press(Down); s.press(A); till([&] { return step() == Packer::Choose; });              // the game itself isn't there
+        s.shot("games-choose-addons-only");
+        s.press(B);
+        s.press(Down); s.press(A); till([&] { return !s.core.packer.working(); });
+        s.shot("games-bound");
+        s.press(A);
+        s.press(Down); s.press(A); till([&] { return step() == Packer::Choose; });              // from a card, one add-on stays
+        s.shot("games-choose-card");
+        s.hfs.freeSpace = 3000000; s.wait(5.3);
+        s.shot("games-no-room");
+        s.press(A); s.shot("games-no-room-answer"); s.press(A);
+        for (int i = 0; i < 4; i++) s.press(Up);
+        for (int i = 0; i < 4; i++) { s.press(A); s.press(Down); }
+        s.shot("games-nothing-ticked");
+        s.press(B);
+        s.hfs.freeSpace = 64ull << 30; s.wait(5.3);
+        for (int i = 0; i < 9; i++) s.press(Up);
+        s.press(Down);
+        s.home.slow = 1;
+        s.press(A); till([&] { return step() == Packer::Choose; });
+        s.press(A); s.wait(3.5);
+        s.shot("games-making");
+        s.press(Plus);
+        s.press(A); till([&] { return step() == Packer::Off; });
+        s.home.slow = 0; s.home.inflate = 1;
+        {   // the card is taken out: it leaves the list by itself
+            putCard(s.home, {});
+            plat::g_gameCard = 7;
+            s.wait(3);
+            ready();
+            if (s.core.packer.games().size() != 4) { std::cout << "  the card stays in the list\n"; s.faults++; }
+        }
+        s.press(X); s.wait(0.1); ready(); s.wait(0.1);
+        s.press(A); till([&] { return step() == Packer::Choose; });
+        s.press(A); till([&] { return !s.core.packer.working(); });
+        s.shot("games-made");
+        s.press(Right); s.press(A); s.wait(0.2);
+        s.shot("games-in-files");
+        s.press(B); s.press(B); s.press(B); s.press(B); s.press(B);
+    }
+
     // saves
     auto calm = [&] { for (int i = 0; i < 400 && (s.core.saves.loading() || s.core.saves.view().running); i++) s.wait(0.02); s.wait(0.1); };
-    s.tap(200, 88 + 24 + 2 * 76 + 30);
+    s.side(2);
     calm();
     s.press(A);
     s.shot("saves");
@@ -380,7 +473,7 @@ int main(int argc, char** argv) {
     // Wi-Fi
     s.press(B);
     s.web.ip = 0;
-    s.tap(200, 88 + 24 + 76 + 30);
+    s.side(1);
     s.wait(1.3);
     s.press(A);
     s.shot("wifi-none");
@@ -410,7 +503,7 @@ int main(int argc, char** argv) {
     s.shot("wifi-off");
     s.press(A);
     // choosing a language: every name is there, and the choice counts at once
-    s.tap(200, 88 + 24 + 4 * 76 + 30); s.tap(700, 130); s.wait(0.4);
+    s.side(5); s.tap(700, 130); s.wait(0.4);
     s.shot("language-menu");
     for (size_t i = 0; i < languages().size(); i++) s.press(Down);
     s.wait(0.4);

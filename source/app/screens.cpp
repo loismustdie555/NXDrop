@@ -14,6 +14,7 @@ using plat::Input;
 namespace {
 constexpr float W = 1280, H = 720, kTop = 88, kFoot = 647, kSide = 410;
 constexpr float kRow = 64;                      // a line in Files
+constexpr float kItemTop = kTop + 14, kItem = 76;   // the list on the left
 const Rect kPage{kSide + 56, kTop + 20, W - kSide - 56 - 62, kFoot - kTop - 36};
 
 const char* iconFor(const Entry& e) {
@@ -93,7 +94,8 @@ void Screens::frame(const Input& in) {
     if (dialogs_.empty() && !menu_ && !work.running) { wifiNews(); if (dialogs_.empty()) saveNews(); }
     const bool dlg = !dialogs_.empty(), menu = menu_ && !dlg, files = work.running && !dlg && !menu;
     const bool saving = saveBusy() && !dlg && !menu && !files, linked = linkOn() && !dlg && !menu && !files && !saving;
-    const bool busy = files || saving || linked;
+    const bool packs = c_.packer.view().step != Packer::Off && !dlg && !menu && !files && !saving && !linked;
+    const bool busy = files || saving || linked || packs;
     Question q = q_;
     const bool ask = !dlg && !menu && !busy && c_.installer.question(&q, &waiting);
     if (ask && q.id != q_.id) {
@@ -115,7 +117,7 @@ void Screens::frame(const Input& in) {
             else if (hit(plat::Down) && page_ + 1 < kPages) go(Page(page_ + 1));
             else if ((hit(plat::A) || hit(plat::Right)) && canEnter_) { inside_ = true; now_ = 0; }
         }
-        for (int i = 0; i < kPages; i++) if (tapped({0, kTop + 24 + float(i) * 76, kSide, 72})) { go(Page(i)); tap_ = false; }
+        for (int i = 0; i < kPages; i++) if (tapped({0, kItemTop + float(i) * kItem, kSide, 72})) { go(Page(i)); tap_ = false; }
     }
     if (page_ == Files && dir_.empty()) openFolder("/");
 
@@ -135,6 +137,7 @@ void Screens::frame(const Input& in) {
     if (page_ == Usb) usbPage(kPage, active);
     else if (page_ == Wifi) wifiPage(kPage, active);
     else if (page_ == SavesPage) savesPage(kPage, active);
+    else if (page_ == GamesPage) gamesPage(kPage, active);
     else if (page_ == Files) filesPage(kPage, active);
     else if (page_ == Options) settingsPage(kPage, active);
     else aboutPage(kPage, active);
@@ -153,6 +156,7 @@ void Screens::frame(const Input& in) {
     if (files) { jobSeen_ = true; shade(); workBox(); }
     if (saving) { shade(); saveBox(); }
     if (linked) { shade(); linkBox(); }
+    if (packs) { shade(); packBox(); }
     if (menu) { shade(); menuBox(); }
     if (dlg) { shade(); dialogBox(); }
     g_.end();
@@ -163,10 +167,12 @@ void Screens::go(Page p) {
     page_ = p;
     inside_ = false;
     if (p == Files && !dir_.empty()) reload();
+    if (p == GamesPage) c_.packer.reload();
 }
 
 void Screens::tryClose() {
     if (c_.saves.view().running || c_.link.view().step == SaveLink::Moving) { message(tr("Saves are being copied"), tr("Please wait until it is done.")); return; }
+    if (c_.packer.working()) { message(tr("A game is being backed up"), tr("Please wait until it is done.")); return; }
     if (c_.installer.working()) { message(tr("A title is being installed"), tr("Please wait until it is done.")); return; }
     if (c_.hub.busy() || c_.jobs->view().running) {
         Dialog d;
@@ -208,9 +214,9 @@ void Screens::header() {
 
 void Screens::sidebar(bool active) {
     g_.rect({0, kTop, kSide, kFoot - kTop}, l_.side);
-    const std::pair<const char*, std::string> items[kPages] = {{"usb", tr("USB Transfer")}, {"wifi", tr("Wi-Fi Transfer")}, {"save", tr("Game Saves")}, {"folder", tr("Files")}, {"settings", tr("Settings")}, {"info", tr("About")}};
+    const std::pair<const char*, std::string> items[kPages] = {{"usb", tr("USB Transfer")}, {"wifi", tr("Wi-Fi Transfer")}, {"save", tr("Game Saves")}, {"gamepad-2", tr("Back Up Games")}, {"folder", tr("Files")}, {"settings", tr("Settings")}, {"info", tr("About")}};
     for (int i = 0; i < kPages; i++) {
-        const Rect r{40, kTop + 24 + float(i) * 76, kSide - 80, 72};
+        const Rect r{40, kItemTop + float(i) * kItem, kSide - 80, 72};
         const bool on = i == page_;
         if (on) g_.rect({r.x + 8, r.y + 10, 4, r.h - 20}, l_.accent);
         g_.icon(items[i].first, r.x + 46, r.y + r.h / 2, 30, on ? l_.accent : l_.text);

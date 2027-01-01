@@ -101,7 +101,7 @@ public:
     Err unmarkCard(u8* head) override {
         const u8* key;
         if (Err e = check(headKey(&key)); e != Err::Ok) return e;
-        return cardToDownload(head, key) ? Err::Ok : Err::Damaged;
+        return setCardMark(head, key, 0) ? Err::Ok : Err::Damaged;
     }
     bool refusedChanged() override { return R_MODULE(rc_) == 2 && (R_DESCRIPTION(rc_) == 4518 || R_DESCRIPTION(rc_) == 4519); }   // the signature
     Err readMeta(const ContentId& id, std::vector<u8>& out) override {
@@ -266,18 +266,153 @@ private:
     std::map<ContentId, NcmPlaceHolderId> ids_;
 };
 
+// The card in the slot. It gets a new handle each time one is put in.
+bool cardHandle(FsGameCardHandle* out) {
+    static std::mutex m;
+    static FsDeviceOperator op;
+    static bool open = false;
+    std::lock_guard g(m);
+    if (!open) open = R_SUCCEEDED(fsOpenDeviceOperator(&op));
+    bool in = false;
+    return open && R_SUCCEEDED(fsDeviceOperatorIsGameCardInserted(&op, &in)) && in && R_SUCCEEDED(fsDeviceOperatorGetGameCardHandle(&op, out));
+}
+
+// Reads the lists of both storages and of the game card, and the parts themselves. Nothing here can change anything.
+class SwitchShelf : public Shelf {
+public:
+    ~SwitchShelf() override { for (Place& p : places_) { if (p.db) ncmContentMetaDatabaseClose(&p.meta); if (p.cs) ncmContentStorageClose(&p.parts); } }
+    void open() {
+        for (Place& p : places_) {
+            p.cs = check(ncmOpenContentStorage(&p.parts, p.id)) == Err::Ok;
+            p.db = p.cs && check(ncmOpenContentMetaDatabase(&p.meta, p.id)) == Err::Ok;
+        }
+    }
+    Err titles(std::vector<Owned>& out) override {
+        bool any = false;
+        for (Place& p : places_) {
+            if (!p.db) continue;
+            std::vector<NcmApplicationContentMetaKey> keys(512);
+            s32 total = 0, n = 0;
+            for (;;) {
+                if (check(ncmContentMetaDatabaseListApplication(&p.meta, &total, &n, keys.data(), s32(keys.size()), NcmContentMetaType_Unknown)) != Err::Ok) { n = -1; break; }
+                if (total <= s32(keys.size())) break;
+                keys.resize(size_t(total) + 64);
+            }
+            if (n < 0) continue;
+            any = true;
+            for (s32 i = 0; i < n; i++) {
+                const NcmContentMetaKey& k = keys[size_t(i)].key;
+                if (k.type != kApplication && k.type != kPatch && k.type != kAddOn && k.type != kDataPatch) continue;
+                Owned t;
+                memcpy(static_cast<void*>(&t.key), &k, sizeof t.key);
+                t.application = keys[size_t(i)].application_id;
+                t.storage = u8(p.id);
+                t.onCard = p.id == NcmStorageId_GameCard;
+                std::vector<NcmContentInfo> parts(256);
+                for (s32 got = 0, at = 0; check(ncmContentMetaDatabaseListContentInfo(&p.meta, &got, parts.data(), s32(parts.size()), &k, at)) == Err::Ok && got > 0; at += got) {
+                    for (s32 j = 0; j < got; j++) { ContentInfo c; static_assert(sizeof c == sizeof(NcmContentInfo)); memcpy(static_cast<void*>(&c), &parts[size_t(j)], sizeof c); t.parts.push_back(c); }
+                    if (got < s32(parts.size())) break;
+                }
+                out.push_back(std::move(t));
+            }
+        }
+        return any ? Err::Ok : Err::Io;
+    }
+    bool describe(u64 app, std::string* name, std::string* version, std::vector<u8>* icon) override {
+        std::vector<u8> nacp;
+        TitleInfo t;
+        if (!titleData(app, name, icon, &nacp) || !parseControl(nacp, t)) return false;
+        *version = t.version;
+        return true;
+    }
+    Err read(const Owned& t, const ContentId& id, u64 off, void* d, size_t n) override {
+        for (Place& p : places_) if (p.cs && u8(p.id) == t.storage) return check(ncmContentStorageReadContentIdFile(&p.parts, d, n, reinterpret_cast<const NcmContentId*>(id.data()), s64(off)));
+        return Err::NotFound;
+    }
+    Err headOf(const u8* head, LicenceId& id, bool& cardMark) override {
+        const u8* key;
+        if (Err e = check(headKey(&key)); e != Err::Ok) return e;
+        u8 b[0x200];
+        if (!openHead(head, key, b)) return Err::Damaged;
+        memcpy(id.data(), b + 0x30, 16);
+        cardMark = b[4] == 1;
+        return Err::Ok;
+    }
+    Err markCard(u8* head) override {
+        const u8* key;
+        if (Err e = check(headKey(&key)); e != Err::Ok) return e;
+        return setCardMark(head, key, 1) ? Err::Ok : Err::Damaged;
+    }
+    // Since 5.0.0 the service gives out only tickets that are the same on every console. That is enough, and all NXDrop asks for.
+    Err licence(const LicenceId& id, std::vector<u8>& ticket, std::vector<u8>& cert) override {
+        if (!g_es) return check(MAKERESULT(Module_Libnx, LibnxError_NotInitialized));
+        ticket.assign(0x1000, 0);
+        cert.assign(0x4000, 0);
+        struct { u64 ticket, cert; } sizes;
+        rc_ = serviceDispatchInOut(&g_es_service, 23, id, sizes,
+            .buffer_attrs = { SfBufferAttr_HipcMapAlias | SfBufferAttr_Out, SfBufferAttr_HipcMapAlias | SfBufferAttr_Out },
+            .buffers = { { ticket.data(), ticket.size() }, { cert.data(), cert.size() } });
+        if (R_FAILED(rc_)) {                                                             // 145: the service itself says no
+            const Err e = R_MODULE(rc_) == 145 ? Err::NotFound : Err::Io;
+            return licenceOnCard(id, ticket, cert) ? Err::Ok : e;
+        }
+        if (!commonTicket(ticket, id)) return Err::NotFound;
+        ticket.resize(ticketSize(ticket));
+        cert.resize(certSize(cert));
+        return cert.empty() ? Err::Io : Err::Ok;
+    }
+    std::string lastError() override {
+        char b[16];
+        snprintf(b, sizeof b, "2%03u-%04u", unsigned(R_MODULE(rc_)), unsigned(R_DESCRIPTION(rc_)));
+        return b;
+    }
+private:
+    Err check(Result rc) { if (R_SUCCEEDED(rc)) return Err::Ok; rc_ = rc; return Err::Io; }
+    // Some cards carry the ticket of a title beside its parts.
+    bool licenceOnCard(const LicenceId& id, std::vector<u8>& ticket, std::vector<u8>& cert) {
+        FsGameCardHandle h;
+        FsFileSystem fs;
+        if (!cardHandle(&h) || R_FAILED(fsOpenGameCardFileSystem(&fs, &h, FsGameCardPartition_Secure))) return false;
+        std::string name = "/";
+        char b[3];
+        for (u8 x : id) { snprintf(b, sizeof b, "%02x", x); name += b; }
+        auto get = [&](const std::string& n, std::vector<u8>& d) {
+            char path[FS_MAX_PATH] = {};
+            strncpy(path, n.c_str(), sizeof path - 1);
+            FsFile f;
+            if (R_FAILED(fsFsOpenFile(&fs, path, FsOpenMode_Read, &f))) return false;
+            s64 size = 0;
+            u64 got = 0;
+            bool ok = R_SUCCEEDED(fsFileGetSize(&f, &size)) && size > 0 && size <= 0x10000;
+            if (ok) { d.assign(size_t(size), 0); ok = R_SUCCEEDED(fsFileRead(&f, 0, d.data(), d.size(), FsReadOption_None, &got)) && got == d.size(); }
+            fsFileClose(&f);
+            return ok;
+        };
+        const bool ok = get(name + ".tik", ticket) && get(name + ".cert", cert) && commonTicket(ticket, id) && certSize(cert);
+        fsFsClose(&fs);
+        return ok;
+    }
+    struct Place { NcmStorageId id; NcmContentStorage parts{}; NcmContentMetaDatabase meta{}; bool cs = false, db = false; };
+    Place places_[3] = {{NcmStorageId_SdCard}, {NcmStorageId_BuiltInUser}, {NcmStorageId_GameCard}};      // the card only opens while one is in
+    Result rc_ = 0;
+};
+
 }  // namespace
 
 // The second 0x200 bytes: "NCA3", then the mark (1 = game card, 0 = download).
-bool cardToDownload(u8* head, const u8 key[32]) {
-    u8 b[0x200];
+bool openHead(const u8* head, const u8 key[32], u8 b[0x200]) {
     Aes128XtsContext c;
     aes128XtsContextCreate(&c, key, key + 16, false);
     aes128XtsContextResetSector(&c, 1, true);
-    aes128XtsDecrypt(&c, b, head + 0x200, sizeof b);
-    if (memcmp(b, "NCA3", 4) != 0 || b[4] > 1) return false;
-    if (!b[4]) return true;
-    b[4] = 0;
+    aes128XtsDecrypt(&c, b, head + 0x200, 0x200);
+    return memcmp(b, "NCA3", 4) == 0 && b[4] <= 1;
+}
+bool setCardMark(u8* head, const u8 key[32], u8 mark) {
+    u8 b[0x200];
+    if (!openHead(head, key, b)) return false;
+    if (b[4] == mark) return true;
+    b[4] = mark;
+    Aes128XtsContext c;
     aes128XtsContextCreate(&c, key, key + 16, true);
     aes128XtsContextResetSector(&c, 1, true);
     aes128XtsEncrypt(&c, head + 0x200, b, sizeof b);
@@ -292,10 +427,12 @@ static void selfTest() {
     const std::vector<u8> card = load("card.bin");
     if (card.size() == 32 + 0x800) {
         std::vector<u8> h(card.begin() + 32, card.begin() + 32 + 0x400);
-        const bool ok = cardToDownload(h.data(), card.data());
+        const bool ok = setCardMark(h.data(), card.data(), 0);
         logLine("selftest: card mark %s", ok && !memcmp(h.data(), card.data() + 32 + 0x400, 0x400) ? "good" : "WRONG");
+        const bool back = setCardMark(h.data(), card.data(), 1);
+        logLine("selftest: card mark and back %s", back && !memcmp(h.data(), card.data() + 32, 0x400) ? "good" : "WRONG");
         h[0x200] ^= 1;
-        logLine("selftest: not a part %s", cardToDownload(h.data(), card.data()) ? "WRONG" : "good");
+        logLine("selftest: not a part %s", setCardMark(h.data(), card.data(), 0) ? "WRONG" : "good");
     }
     for (const char* n : {"solid5so.ncz", "solid11so.ncz", "blocks214.ncz", "blocks216.ncz", "blocks220.ncz"}) {
         const std::vector<u8> d = load(n);
@@ -381,6 +518,22 @@ Err openTarget(bool toSystemMemory, std::unique_ptr<Target>& out, std::string* w
         return Err::Io;
     }
     out = std::move(t);
+    return Err::Ok;
+}
+
+u32 gameCardNow() {
+    FsGameCardHandle h;
+    return cardHandle(&h) ? h.value + 1 : 0;
+}
+
+Err openShelf(std::unique_ptr<Shelf>& out, std::string* why) {
+    if (!g_ncm) {
+        if (why) *why = "The console doesn't show its titles right now";
+        return Err::Io;
+    }
+    auto s = std::make_unique<SwitchShelf>();
+    s->open();
+    out = std::move(s);
     return Err::Ok;
 }
 

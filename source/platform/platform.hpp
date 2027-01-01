@@ -9,6 +9,7 @@ struct Status { int battery = -1; bool charging = false; std::string clock; };  
 Status status();
 bool darkTheme();                                     // the console's own setting
 bool docked();
+u32 gameCard();                                       // another number each time a game card is put in, 0: none
 std::string systemVersion();
 std::string systemLanguage();                         // "en-US", "zh-Hant"; empty if not known
 bool keyboard(const std::string& title, const std::string& start, std::string* out);

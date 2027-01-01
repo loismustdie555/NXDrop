@@ -125,3 +125,14 @@ The file is damaged or not complete
 Installing
 Received
 Sent
+Bought for this console only
+Was changed on this console
+Can't be read on this console
+The console's list of titles can't be read ({})
+The console doesn't show its titles right now
+A part of this title can't be read ({})
+A part of this title is damaged, or was changed on this console
+Writing to the SD Card failed
+The SD card didn't keep the file as it was written. It was deleted again
+The game card can't be read. Take it out and put it in again
+The game card can't be read any more ({})

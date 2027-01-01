@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
 #include "core/worker.hpp"
-#include "install/nsp.hpp"
+#include "install/pack.hpp"
 #include "mtp/responder.hpp"
 #include "saves/drive.hpp"
 #include "saves/link.hpp"
@@ -22,6 +22,7 @@ struct Settings {
     bool askForNsp = true;           // ask when a title file arrives on the SD card
     bool wifi = true;                // files over Wi-Fi as soon as that page is open
     std::string language;            // "de", "zh-Hans"; empty: the one of the console
+    bool ownBackups = false;         // has agreed: backups only of own games, never shared
     bool overWifi = false;           // saves to another console: over the router instead of directly
     void load(RawFs& fs);
     Err save(RawFs& fs) const;       // keeps the old file until the new one is complete
@@ -50,7 +51,7 @@ private:
 };
 
 struct Core {
-    Core(RawFs& fs, std::function<Err(bool toSystem, std::unique_ptr<Target>&, std::string*)> target, SaveSystem& saveSystem, SaveLink::Maker nearby, WebHost& webHost);
+    Core(RawFs& fs, std::function<Err(bool toSystem, std::unique_ptr<Target>&, std::string*)> target, SaveSystem& saveSystem, SaveLink::Maker nearby, WebHost& webHost, Packer::Maker shelf);
     ~Core();
     RawFs& fs;
     Settings settings;
@@ -59,6 +60,7 @@ struct Core {
     SdStore sd;
     Installer installer;
     InstallStore drop;
+    Packer packer;
     Saves saves;
     SaveLink link;
     SaveStore saveDrive;

@@ -55,4 +55,21 @@ NXDrop never connects the console to a Wi-Fi and contacts nothing on the interne
 | XCI | a copy of a game card | takes the title from the card's area "secure", leaves the card's system update out, and changes the mark "game card" at the start of each part to "download", because the system starts parts with the first mark only from a card |
 | NSZ, XCZ | the same with compressed parts | unpacks them while they arrive. The result is byte for byte the original, proven by its check sum |
 What is inside counts, not the file's ending. The changed mark means that the title's signature no longer fits. A console that insists on it refuses the title, and NXDrop says so. NXDrop changes nothing about that.
+
+## Game backups
+**Only from games you own, only for yourself, never to share.** [The rules](../README.md#your-own-games-only-never-share) are shown before the first backup, and nothing starts without a yes.
+
+The page "Back Up Games" goes the other way: it copies the parts of a title as they lie on the console or on the game card in the slot, still encrypted, into one NSP or XCI file. NXDrop never decrypts a game.
+| Question | Answer |
+|---|---|
+| What is in it? | the game, its newest update and its add-ons, each with its description. Everything is ticked from the start |
+| From a game card | the console's own list shows what is on the card in the slot, and NXDrop copies those parts unchanged. An update and add-ons that are installed go into the same file. The card's own certificate and Nintendo's system update on it are left out, so the file is not an image of the whole card |
+| Licences | a ticket that is the same on every console goes into the file. A ticket for one console only doesn't: the system doesn't hand it out since version 5.0.0, and NXDrop doesn't go around that. Such titles are left out, with the reason on the screen |
+| NSP or XCI? | both hold the same parts. The head of an XCI has no signature by Nintendo, so it is for installers and emulators |
+| Why only XCI for some? | the parts on a game card have the mark "game card". As an NSP the system would refuse them. If the game was installed from a card file, each part got the mark "download" then; NXDrop sets it back, and the part is byte for byte the original again |
+| Is the file good? | while it is written, the check sum of every part is compared with the part's name, which is made from it. Afterwards the file is read once more and compared, if "Check Copied Files" is on |
+| A title was changed on the console | its check sum no longer fits, and NXDrop says so instead of making a file that nobody can install |
+| Cancelled, card full, battery empty | nothing half stays behind |
+
+## More about installing
 If a file holds several titles, one question covers all of them. An update that is older than the installed one is left out.

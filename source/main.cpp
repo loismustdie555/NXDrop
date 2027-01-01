@@ -107,7 +107,7 @@ int main(int, char**) {
             logLine("console: system %s, %s, %s, speaks %s, opened from %s", plat::systemVersion().c_str(), atmosphereText().c_str(), modelName().c_str(), consoleLanguage().c_str(), openedWith().c_str());
             const std::unique_ptr<SaveSystem> saveSystem = openSaves();
             SwitchWeb webHost;
-            Core core(fs, openTarget, *saveSystem, openNearby, webHost);
+            Core core(fs, openTarget, *saveSystem, openNearby, webHost, openShelf);
             { const auto& s = core.settings; logLine("settings: language %s, theme %d, titles to %s, ask %d, check %d, protect %d, Wi-Fi %d", s.language.empty() ? "of the console" : s.language.c_str(), int(s.theme), s.toSystemMemory ? "system memory" : "SD card", s.askForNsp, s.check, s.protect, s.wifi); }
             core.me = {consoleName(), openedWith(), 0, 0};
             core.web.consoleName = core.me.name;
@@ -132,7 +132,7 @@ int main(int, char**) {
                     for (SDL_Event e; SDL_PollEvent(&e);) quit |= e.type == SDL_QUIT;
                     if (quit) break;
                     screens.frame(plat::input());
-                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.saves.view().running || core.link.view().step != SaveLink::Off || core.web.view().active);
+                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.saves.view().running || core.packer.working() || core.link.view().step != SaveLink::Off || core.web.view().active);
                 }
                 next = screens.startAfter;
             }

@@ -16,5 +16,6 @@ std::string baseName(std::string_view p);
 std::string sizeText(u64 bytes);                  // "3.42 GB"
 std::string timeText(double seconds);             // "2 min 05 s"
 bool nameAllowed(std::string_view name);          // can the SD card hold this name?
+std::string plainName(const std::string& s, size_t most);   // a name that the SD card and Windows can hold, at most so many bytes
 
 }  // namespace nxd

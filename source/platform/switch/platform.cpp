@@ -8,6 +8,7 @@
 #include "core/text.hpp"
 #include "core/worker.hpp"
 #include "platform/switch/console.hpp"
+#include "platform/switch/titles.hpp"
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
@@ -141,6 +142,7 @@ std::string systemLanguage() {
     return R_SUCCEEDED(rc) ? b : "";
 }
 
+u32 gameCard() { return gameCardNow(); }
 bool docked() { return appletGetOperationMode() == AppletOperationMode_Console; }
 
 std::string systemVersion() {

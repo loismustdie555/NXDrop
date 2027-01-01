@@ -759,7 +759,7 @@ struct Whole {
     std::thread th;
     Whole() : dir("/tmp/nxd-whole-" + std::to_string(getpid())), hfs(dir) { fs::remove_all(dir); fs::create_directories(dir); }
     void start() {
-        core = std::make_unique<Core>(hfs, [this](bool, std::unique_ptr<Target>& t, std::string*) { t = std::make_unique<FakeTarget>(home); return Err::Ok; }, sys, [](bool, std::string* why) { *why = "no network"; return std::unique_ptr<Nearby>(); }, web);
+        core = std::make_unique<Core>(hfs, [this](bool, std::unique_ptr<Target>& t, std::string*) { t = std::make_unique<FakeTarget>(home); return Err::Ok; }, sys, [](bool, std::string* why) { *why = "no network"; return std::unique_ptr<Nearby>(); }, web, [this](std::unique_ptr<Shelf>& x, std::string*) { x = std::make_unique<FakeShelf>(home); return Err::Ok; });
         core->web.ports = {u16(20000 + getpid() % 20000)};
         core->web.findable = false;
         core->checker.wait = 0.05;
@@ -824,6 +824,34 @@ static void savesOverUsb() {
     CHECK(w.sys.all[z] == first);
     w.end();
     for (auto& e : fs::recursive_directory_iterator(w.dir)) CHECK(!e.path().filename().string().starts_with("."));
+}
+
+// A file from an installed game, with everything else running: it is there for the PC, and the console doesn't ask whether
+// to install what it has just made. Closing NXDrop in the middle leaves nothing behind.
+static void madeFiles() {
+    Whole w;
+    w.start();
+    NspMaker m; m.real = true; m.licence = 1; m.programSize = 9000000; m.name = "Hazelfield";
+    const auto file = m.make();
+    { NspSink s(std::make_unique<FakeTarget>(w.home), file.size()); CHECK(s.write(file.data(), file.size()) == Err::Ok && s.finish() == Err::Ok && s.install() == Err::Ok); }
+    auto till = [&](Packer::Step a, Packer::Step b) { for (int i = 0; i < 4000; i++) { const auto v = w.core->packer.view(); if (v.step == a || v.step == b) return v.step; std::this_thread::sleep_for(std::chrono::milliseconds(2)); } return Packer::Off; };
+    auto choose = [&] { w.core->packer.reload(); while (w.core->packer.loading()) std::this_thread::sleep_for(std::chrono::milliseconds(1)); w.core->packer.look(w.core->packer.games().at(0).id); return till(Packer::Choose, Packer::Failed) == Packer::Choose; };
+    CHECK(choose() && w.core->packer.start({}));
+    CHECK(w.core->packer.working());
+    CHECK(till(Packer::Done, Packer::Failed) == Packer::Done);
+    std::vector<Entry> there;
+    CHECK(w.core->sd.list(Packer::kDir, there) == Err::Ok && there.size() == 1 && there[0].size == w.core->packer.view().total);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    Question q; size_t n = 0;
+    CHECK(!w.core->installer.open() && !w.core->installer.question(&q, &n));
+    w.core->packer.close();
+    w.home.slow = 20;
+    CHECK(choose() && w.core->packer.start({}));
+    for (int i = 0; i < 1000 && w.core->packer.view().done < 1000000; i++) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    w.end();
+    size_t files = 0;
+    for (auto& x : fs::recursive_directory_iterator(w.dir + Packer::kDir)) files += x.is_regular_file();
+    SAME(files, size_t(1));
 }
 
 static void badSurroundings() {
@@ -1020,7 +1048,7 @@ int main(int argc, char** argv) {
                      {"names, rename, move, delete", names}, {"protected folders", protection}, {"full card, faults, cancel, cable out", trouble}, {"nonsense from the PC", nonsense},
                      {"changes on the console", events}, {"checking copied files", checking}, {"copying on the card", copying}, {"FAT32 and large files", fat32},
                      {"installing", installing}, {"NSP, NSZ, XCI, XCZ", kinds}, {"game cards with several titles, little room", cards}, {"bad title files", badNsp}, {"NSP on the card", onCard}, {"a file over 4 GB", hugeFile},
-                     {"only the SD card is deleted from", onlyTheCard}, {"saves over the cable", savesOverUsb}, {"bad surroundings", badSurroundings}, {"chaos", chaos},
+                     {"only the SD card is deleted from", onlyTheCard}, {"saves over the cable", savesOverUsb}, {"made files", madeFiles}, {"bad surroundings", badSurroundings}, {"chaos", chaos},
                      {"through the console's own USB code: port, sleep, cable in and out", [] { g_real = true; portItself(); }}, {"  the console slept", consoleSlept}, {"  basics", basics}, {"  sizes, USB 2", [] { sizes(512, false); }}, {"  sizes, USB 3, header apart", [] { sizes(1024, true); }},
                      {"  names", names}, {"  faults, cancel, cable out", trouble}, {"  nonsense", nonsense}, {"  changes on the console", events}, {"  installing", installing}, {"  bad title files", badNsp}, {"  a file over 4 GB", hugeFile}};
     for (const T& t : all) {

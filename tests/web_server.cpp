@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const auto nsp = n.make();
     std::ofstream(dir + "/game.nsp", std::ios::binary).write(reinterpret_cast<const char*>(nsp.data()), long(nsp.size()));
     {
-        Core core(fs, [&](bool, std::unique_ptr<Target>& t, std::string*) { t = std::make_unique<FakeTarget>(home); return Err::Ok; }, sys, [](bool, std::string*) { return std::unique_ptr<Nearby>(); }, host);
+        Core core(fs, [&](bool, std::unique_ptr<Target>& t, std::string*) { t = std::make_unique<FakeTarget>(home); return Err::Ok; }, sys, [](bool, std::string*) { return std::unique_ptr<Nearby>(); }, host, [&](std::unique_ptr<Shelf>& s, std::string*) { s = std::make_unique<FakeShelf>(home); return Err::Ok; });
         core.web.consoleName = "Jonas's Switch";
         core.web.ports = {u16(atoi(argv[2]))};
         core.web.findable = argc > 3;

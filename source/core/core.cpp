@@ -145,6 +145,21 @@ std::string timeText(double s) {
     return t < 3600 ? trf("{} min {} s", t / 60, two(t % 60)) : trf("{} h {} min", t / 3600, two(t / 60 % 60));
 }
 
+std::string plainName(const std::string& s, size_t most) {
+    std::string r;
+    for (size_t i = 0; i < s.size();) {
+        const size_t from = i;
+        const u32 c = nextChar(s, i);
+        if (c < 32 || c == 0xFFFD || c == 0x2122 || c == 0xAE || c == 0xA9) continue;     // no (TM) signs
+        if (c < 128 && std::string_view("\\/:*?\"<>|").find(char(c)) != std::string_view::npos) { if (!r.empty() && r.back() != ' ') r += ' '; continue; }
+        if (r.size() + (i - from) > most) break;
+        r.append(s, from, i - from);
+    }
+    while (!r.empty() && (r.back() == ' ' || r.back() == '.')) r.pop_back();
+    while (!r.empty() && r.front() == ' ') r.erase(0, 1);
+    return r;
+}
+
 bool nameAllowed(std::string_view n) {
     if (n.empty() || n == "." || n == ".." || n.size() > 255 * 3 || utf8to16(n).size() > 255) return false;
     if (n.back() == ' ' || n.back() == '.') return false;  // FAT drops these, so the file would not be found again

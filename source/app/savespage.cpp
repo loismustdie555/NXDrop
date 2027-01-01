@@ -38,8 +38,9 @@ SDL_Texture* Screens::gameIcon(u64 app) {
         if (old->second.first) SDL_DestroyTexture(old->second.first);
         gameIcons_.erase(old);
     }
-    const std::vector<u8> pic = c_.saves.icon(app);
-    if (pic.empty() && c_.saves.loading()) return nullptr;     // it may still come
+    std::vector<u8> pic = c_.saves.icon(app);
+    if (pic.empty()) pic = c_.packer.icon(app);
+    if (pic.empty() && (c_.saves.loading() || c_.packer.loading())) return nullptr;     // it may still come
     SDL_Texture* t = pic.empty() ? nullptr : g_.decode(pic);
     gameIcons_[app] = {t, t_};
     return t;

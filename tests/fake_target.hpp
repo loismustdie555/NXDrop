@@ -1,9 +1,10 @@
 // Stands in for the console's own list of installed titles, and builds NSP files for the tests.
 #pragma once
 #include "core/text.hpp"
-#include "install/nsp.hpp"
+#include "install/pack.hpp"
 #include <cstring>
 #include <random>
+#include <thread>
 #include <zlib.h>
 #include <zstd.h>
 
@@ -13,10 +14,16 @@ struct FakeConsole {
     std::map<ContentId, std::vector<u8>> installed;
     std::map<std::pair<u64, u32>, std::vector<u8>> records;   // id, version
     std::map<u64, std::string> home;
+    std::map<std::pair<u64, u32>, MetaKey> keys;              // the same titles, for the list
+    std::map<LicenceId, std::pair<std::vector<u8>, std::vector<u8>>> licences;
     int tickets = 0, unmarked = 0, open = 0;                                // open: unfinished parts
     u32 system = 0x160100;                                    // 22.1.0
     u64 freeSpace = 1ull << 40;
     std::string failAt;                                       // name of the step that shall go wrong
+    u64 inflate = 1;                                          // the large part looks that much larger (pictures)
+    std::vector<std::pair<MetaKey, std::vector<u8>>> card;    // records of what is on the game card in the slot
+    std::map<ContentId, std::vector<u8>> cardParts;
+    int slow = 0;                                             // ms for each read
     std::mutex m;
 };
 
@@ -40,7 +47,7 @@ struct FakeTarget : Target {
     void dropPart(const ContentId& id) override { std::lock_guard g(c.m); if (parts.erase(id)) c.open--; }
     Err unmarkCard(u8* head) override {
         if (bad("mark")) return Err::Io;
-        if (memcmp(head + 0x200, "NCA3", 4) == 0) { if (head[0x204] != 1) return Err::Damaged; head[0x204] = 0; std::lock_guard g(c.m); c.unmarked++; }
+        if (memcmp(head + 0x200, "NCA3", 4) == 0) { if (head[0x204] > 1) return Err::Damaged; std::lock_guard g(c.m); if (head[0x204]) c.unmarked++; head[0x204] = 0; }
         return Err::Ok;
     }
     bool refusedChanged() override { return bad("meta"); }
@@ -57,9 +64,9 @@ struct FakeTarget : Target {
         for (auto& [r, x] : c.records) if (r.first == k.id) { *there = true; *v = r.second; }
         return Err::Ok;
     }
-    Err importTicket(const std::vector<u8>& t, const std::vector<u8>& ce) override { if (bad("ticket") || t.empty() || ce.empty()) return Err::Io; c.tickets++; return Err::Ok; }
+    Err importTicket(const std::vector<u8>& t, const std::vector<u8>& ce) override { if (bad("ticket") || t.empty() || ce.empty()) return Err::Io; c.tickets++; if (ticketSize(t)) { LicenceId id; memcpy(id.data(), t.data() + 0x2A0, 16); c.licences[id] = {t, ce}; } return Err::Ok; }
     Err commitPart(const ContentId& id) override { if (bad("commit")) return Err::Io; std::lock_guard g(c.m); c.installed[id] = std::move(parts.at(id)); parts.erase(id); c.open--; return Err::Ok; }
-    Err putRecord(const MetaKey& k, const std::vector<u8>& r) override { if (bad("record")) return Err::Io; std::lock_guard g(c.m); c.records[{k.id, k.version}] = r; return Err::Ok; }
+    Err putRecord(const MetaKey& k, const std::vector<u8>& r) override { if (bad("record")) return Err::Io; std::lock_guard g(c.m); c.records[{k.id, k.version}] = r; c.keys[{k.id, k.version}] = k; return Err::Ok; }
     Err showOnHome(u64 app, const MetaKey&) override { if (bad("home")) return Err::Io; c.home[app] = "x"; return Err::Ok; }
     void removeOlder(const MetaKey& k, const std::vector<ContentId>& keep) override {
         std::lock_guard g(c.m);
@@ -79,6 +86,70 @@ struct FakeTarget : Target {
     std::string lastError() override { return "2005-0001"; }
 };
 
+// The same console as the page "Back Up Games" sees it.
+struct FakeShelf : Shelf {
+    explicit FakeShelf(FakeConsole& c) : c(c) {}
+    FakeConsole& c;
+    bool bad(const char* s) { return c.failAt == s; }
+    Err titles(std::vector<Owned>& out) override {
+        if (bad("list")) return Err::Io;
+        std::lock_guard g(c.m);
+        std::vector<std::pair<MetaKey, std::vector<u8>>> all;
+        for (const auto& [k, r] : c.records) all.push_back({c.keys.at(k), r});
+        const size_t installed = all.size();
+        all.insert(all.end(), c.card.begin(), c.card.end());
+        for (size_t at = 0; at < all.size(); at++) {
+            const auto& r = all[at].second;
+            Owned t;
+            t.key = all[at].first;
+            t.onCard = at >= installed;
+            const u16 ext = u16(r[0] | r[1] << 8), n = u16(r[2] | r[3] << 8);
+            if (t.key.type == kApplication) t.application = t.key.id; else memcpy(&t.application, r.data() + 8, 8);
+            for (int i = 0; i < n; i++) { ContentInfo x; memcpy(static_cast<void*>(&x), r.data() + 8 + ext + i * 0x18, 0x18); if (x.type == kProgram && c.inflate > 1) { const u64 n = x.size() * c.inflate; x.sizeLow = u32(n); x.sizeHigh = u8(n >> 32); } t.parts.push_back(x); }
+            out.push_back(std::move(t));
+        }
+        return Err::Ok;
+    }
+    std::vector<u8> picture;
+    bool describe(u64 app, std::string* name, std::string* version, std::vector<u8>* icon) override {
+        std::lock_guard g(c.m);
+        std::vector<std::pair<MetaKey, std::vector<u8>>> all;
+        for (const auto& [k, r] : c.records) all.push_back({c.keys.at(k), r});
+        all.insert(all.end(), c.card.begin(), c.card.end());
+        auto parts = c.installed;
+        parts.insert(c.cardParts.begin(), c.cardParts.end());
+        for (const u64 id : {app + 0x800, app}) for (const auto& [k, r] : all) {
+            if (k.id != id) continue;
+            const u16 ext = u16(r[0] | r[1] << 8), n = u16(r[2] | r[3] << 8);
+            for (int i = 0; i < n; i++) { ContentInfo x; memcpy(static_cast<void*>(&x), r.data() + 8 + ext + i * 0x18, 0x18); TitleInfo t; if (x.type == kControl && parts.count(x.id) && parseControl(parts.at(x.id), t)) { *name = t.name; *version = t.version; *icon = picture; return true; } }
+        }
+        return false;
+    }
+    int reads = 0;
+    Err read(const Owned& t, const ContentId& id, u64 off, void* d, size_t n) override {
+        if (bad("read") || (bad("read later") && off)) return Err::Io;
+        if (c.slow) std::this_thread::sleep_for(std::chrono::milliseconds(c.slow));
+        std::lock_guard g(c.m);
+        auto& from = t.onCard ? c.cardParts : c.installed;
+        const auto i = from.find(id);
+        if (i != from.end() && c.inflate > 1 && off) { memset(d, 7, n); return Err::Ok; }
+        if (i != from.end() && c.inflate > 1) { memset(d, 7, n); n = std::min(n, i->second.size()); }
+        if (i == from.end() || off + n > i->second.size()) return Err::NotFound;
+        memcpy(d, i->second.data() + off, n);
+        return Err::Ok;
+    }
+    Err headOf(const u8* head, LicenceId& id, bool& mark) override { if (bad("head")) return Err::Damaged; id = {}; mark = false; if (!memcmp(head + 0x200, "NCA3", 4)) { memcpy(id.data(), head + 0x230, 16); mark = head[0x204] == 1; } return Err::Ok; }
+    Err markCard(u8* head) override { if (bad("mark")) return Err::Damaged; if (!memcmp(head + 0x200, "NCA3", 4)) head[0x204] = 1; return Err::Ok; }
+    Err licence(const LicenceId& id, std::vector<u8>& t, std::vector<u8>& ce) override {
+        std::lock_guard g(c.m);
+        const auto i = c.licences.find(id);
+        if (i == c.licences.end() || !commonTicket(i->second.first, id)) return Err::NotFound;
+        t = i->second.first; ce = i->second.second;
+        return Err::Ok;
+    }
+    std::string lastError() override { return "2005-0002"; }
+};
+
 // ---- building an NSP ----
 struct NspMaker {
     u64 id = 0x0500123400000000ull;
@@ -89,6 +160,10 @@ struct NspMaker {
     size_t programSize = 3000000;
     int seed = 1;
     bool card = false;                         // the program carries the mark of a game card
+    bool real = false;                         // every part has a head like a real one, with its mark
+    bool bareMeta = false;                     // real, from a card, but the description has no mark
+    int licence = 0;                           // real: 0 none, 1 for everybody, 2 for one console only
+    int addon = 1;                             // which add-on
     std::string breakIt;                       // "hash", "cut", "missing", "metaname", "magic", "overlap"
 
     static std::string hex(const u8* p, size_t n) { std::string s; char b[3]; for (size_t i = 0; i < n; i++) { snprintf(b, 3, "%02x", p[i]); s += b; } return s; }
@@ -98,7 +173,12 @@ struct NspMaker {
     std::vector<std::pair<std::string, std::vector<u8>>> files() {
         std::vector<std::pair<std::string, std::vector<u8>>> f;
         std::vector<Meta::Part> parts;
+        LicenceId rights{};
+        for (int i = 0; i < 8; i++) rights[size_t(i)] = u8((type == kPatch ? id + 0x800 : type == kAddOn ? id + 0x1000 + u64(addon) : id) >> (56 - 8 * i));
+        rights[15] = 5;
+        auto top = [&](std::vector<u8>& d, bool mark, bool locked) { memcpy(d.data() + 0x200, "NCA3", 4); d[0x204] = mark; memset(d.data() + 0x230, 0, 16); if (locked) memcpy(d.data() + 0x230, rights.data(), 16); };
         auto add = [&](std::vector<u8> d, u8 kind, bool store) {
+            if (real) top(d, card, licence && kind == kProgram);
             Meta::Part p;
             p.hash = sha(d);
             memcpy(p.info.id.data(), p.hash.data(), 16);
@@ -130,17 +210,26 @@ struct NspMaker {
         if (delta) add(std::vector<u8>(1000, 7), kDeltaFragment, false);
         const u16 ext = 0x18;
         std::vector<u8> m(0x20 + ext + parts.size() * 0x38 + 0x20);
-        put(m, 0, type == kPatch ? id + 0x800 : type == kAddOn ? id + 0x1001 : id);
+        put(m, 0, type == kPatch ? id + 0x800 : type == kAddOn ? id + 0x1000 + u64(addon) : id);
         put(m, 8, version); m[0xC] = type; put(m, 0xE, ext); put(m, 0x10, u16(parts.size())); m[0x14] = 5;
         put(m, 0x20, type == kApplication ? id + 0x800 : id);
         put(m, 0x28, needs);
         for (size_t i = 0; i < parts.size(); i++) { memcpy(m.data() + 0x38 + i * 0x38, parts[i].hash.data(), 32); memcpy(m.data() + 0x38 + i * 0x38 + 32, &parts[i].info, 0x18); }
+        if (real) { m.resize(0x600); top(m, card && !bareMeta, false); }
         auto h = sha(m);
         if (breakIt == "metaname") h[0] ^= 1;
         std::pair<std::string, std::vector<u8>> meta{hex(h.data(), 16) + ".cnmt.nca", m};
         if (breakIt == "hash") f[0].second[programSize / 2] ^= 1;
         if (metaFirst) f.insert(f.begin(), meta); else f.push_back(meta);
         if (ticket) { f.push_back({"0500123400000000000000000000000a.tik", std::vector<u8>(0x2C0, 1)}); f.push_back({"0500123400000000000000000000000a.cert", std::vector<u8>(0x700, 2)}); }
+        if (real && licence) {
+            std::vector<u8> t(0x2C0), ce(0x700);
+            put(t, 0, u32(0x10004)); t[0x281] = licence == 2; memcpy(t.data() + 0x2A0, rights.data(), 16);
+            for (size_t i = 0x180; i < 0x200; i++) t[i] = u8(i * 7);
+            ce[1] = 1; ce[3] = 0; ce[0x240 + 0x43] = 1;                                   // RSA-4096 over an RSA-2048 key, then RSA-2048 over another
+            ce[0x401] = 1; ce[0x403] = 1; ce[0x400 + 0x140 + 0x43] = 1;
+            f.push_back({hex(rights.data(), 16) + ".tik", t}); f.push_back({hex(rights.data(), 16) + ".cert", ce});
+        }
         f.push_back({"readme.xml", std::vector<u8>(33, 'x')});
         f.push_back({"empty.txt", {}});
         return f;
@@ -245,5 +334,23 @@ struct NspMaker {
         return img;
     }
 };
+
+// Puts a game card into the slot. Its parts lie there as they were made, with their marks.
+inline void putCard(FakeConsole& c, std::vector<NspMaker> titles) {
+    std::lock_guard g(c.m);
+    c.card.clear(); c.cardParts.clear();
+    for (NspMaker& m : titles) {
+        ContentInfo self;
+        Meta meta;
+        for (auto& [n, d] : m.files()) {
+            if (!endsWith(n, ".nca")) { if (endsWith(n, ".tik")) { LicenceId id; memcpy(id.data(), d.data() + 0x2A0, 16); c.licences[id].first = d; } if (endsWith(n, ".cert")) for (auto& [id, l] : c.licences) if (l.second.empty()) l.second = d; continue; }
+            ContentId id;
+            for (size_t i = 0; i < 16; i++) id[i] = u8(std::stoi(n.substr(i * 2, 2), nullptr, 16));
+            if (endsWith(n, ".cnmt.nca")) { parseMeta(d, meta); self.id = id; self.sizeLow = u32(d.size()); self.type = kMeta; }
+            c.cardParts[id] = d;
+        }
+        c.card.push_back({meta.key, meta.record(self)});
+    }
+}
 
 }  // namespace nxd

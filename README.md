@@ -8,6 +8,12 @@ Install title files, always with a question first. Back up and restore the saves
 
 <p align="center"><a href="../../releases/latest"><b>Download</b></a> · <a href="#install"><b>Install</b></a> · <a href="#use"><b>Use</b></a> · <a href="#help-wanted"><b>Help wanted</b></a> · <a href="#report-a-bug"><b>Report a bug</b></a> · <a href="#credits"><b>Credits</b></a></p>
 
+> [!CAUTION]
+> **I do not condone or support piracy in any form.**
+>
+> **NXDrop is not for piracy. Never share games or game backups: not online, not with friends, not even once.**
+> Backups are only for games that you bought legally yourself, and only for you alone. [The rules](#your-own-games-only-never-share)
+
 > [!IMPORTANT]
 > NXDrop is homebrew: it needs a Nintendo Switch that already runs [Atmosphère](https://github.com/Atmosphere-NX/Atmosphere). It contains no games and no firmware, and there is no help here with getting any. Install only what you made yourself or what comes from your own legally acquired copies.
 >
@@ -18,6 +24,8 @@ Install title files, always with a question first. Back up and restore the saves
 | **USB** | **Wi-Fi** | **In the browser** |
 | <img src="media/install.png" alt="The question before a title is installed"> | <img src="media/saves.png" alt="Game Saves: the list of saves with Back Up All"> | <img src="media/files.png" alt="Files: copy, move, rename and delete on the console"> |
 | **Asks before installing** | **Saves** | **Files, in the dark theme** |
+| <img src="media/games.png" alt="Back Up Games: the game card in the slot and the installed games"> | <img src="media/game-file.png" alt="What goes into the backup: game, update, add-ons, and NSP or XCI"> | <img src="media/language.png" alt="The same box in Japanese"> |
+| **Back up your own games** | **With update and DLC** | **13 languages** |
 
 ## What it does
 
@@ -27,6 +35,7 @@ Install title files, always with a question first. Back up and restore the saves
 | **Wi-Fi** | Open the address from the screen in any browser, on a PC or a phone. Folders download as a ZIP. Back and Forward work |
 | **Installing** | NSP, NSZ, XCI and XCZ. Checked while they arrive, and nothing is installed without your yes. Nothing starts by itself afterwards |
 | **Saves** | Back up one or all, restore, and swap them with a second console or an emulator. Before a save is replaced, the old one is backed up |
+| **Game backups** | A private NSP or XCI backup of a game you own: from the game card in the slot, or installed. Its update and add-ons (DLC) go into the same file unless you untick them. [For you alone, never to share](#your-own-games-only-never-share) |
 | **Files** | Copy, move, rename and delete on the console itself. System folders are protected |
 | **Nintendo's servers** | One button adds them to Atmosphère's block list, and NXDrop checks that it worked |
 | **Languages** | 13, taken from the console by itself |
@@ -56,6 +65,25 @@ The next time you update, NXDrop can copy its own new version: no need to take t
 2. Open the address you see there in a browser on the same Wi-Fi, or scan the code with a phone.
 3. Say **Allow** on the console. Both show the same number.
 
+**Back up a game you own**
+1. Put in your game card, or install your game. Open the page **Back Up Games** and choose it.
+2. Everything is ticked: the game, its update and its add-ons. Untick what you don't want, then **Back Up**.
+3. The backup is in `switch/NXDrop/Games` on the SD card. Copy it to your PC with the cable or over Wi-Fi.
+
+| What you may see | Why |
+|---|---|
+| only XCI to choose | the game comes from a game card, so its backup stays one |
+| "Bought for this console only" | the licence of a shop purchase belongs to this console, and NXDrop leaves it there. Such a game can't be backed up |
+
+### Your own games only. Never share.
+
+> [!CAUTION]
+> **Back up only games that you bought legally yourself:** your own game cards and your own purchases. Not borrowed, not rented, not downloaded from somewhere.
+>
+> **A backup is for you alone. Never share it, with anyone, in any way, not even once.** Don't upload it, send it, sell it, trade it or give it away. If you sell or give away the game, delete its backup.
+>
+> **I do not condone or support piracy in any form.** Passing on copies of games is against the law. NXDrop is not made for it, and nobody gets help with it here. In some countries even a private backup is not allowed: knowing the law where you live is up to you.
+
 **Delete after installing** means the copy on the SD card. NXDrop can't delete anything on your PC.
 
 > [!WARNING]
@@ -63,12 +91,13 @@ The next time you update, NXDrop can copy its own new version: no need to take t
 
 ## Help wanted
 
-NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing and restoring saves work there. **Three things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
+NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing, restoring saves and backing up games (installed ones and a game card) work there. **Some things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
 
 | What | You need |
 |---|---|
 | **Saves between the Switch and an emulator,** with the small Windows program `NXDrop Saves` | a Windows PC with an emulator that has a save of the same game |
 | **Saves from console to console** | two modified consoles |
+| **Game backups on other models and firmware** | a modified console that isn't a Switch Lite with 22.1.0, and a game you own. Does your backup install again on your console? Only tell me how it went, **never send the backup** |
 | **Translations** | to speak one of the languages well. They were written by Claude, and no native speaker has read them. [How to correct one](#languages) |
 
 Please start with a save that doesn't matter to you. Other models and firmware versions are welcome, too.

@@ -10,22 +10,6 @@ namespace nxd {
 
 namespace {
 constexpr const char* kMark = "/switch/NXDrop/Saves/.replacing";
-
-// A name that the SD card and Windows can hold.
-std::string plain(const std::string& s, size_t most) {
-    std::string r;
-    for (size_t i = 0; i < s.size();) {
-        const size_t from = i;
-        const u32 c = nextChar(s, i);
-        if (c < 32 || c == 0xFFFD || c == 0x2122 || c == 0xAE || c == 0xA9) continue;     // no (TM) signs
-        if (c < 128 && std::string_view("\\/:*?\"<>|").find(char(c)) != std::string_view::npos) { if (!r.empty() && r.back() != ' ') r += ' '; continue; }
-        if (r.size() + (i - from) > most) break;
-        r.append(s, from, i - from);
-    }
-    while (!r.empty() && (r.back() == ' ' || r.back() == '.')) r.pop_back();
-    while (!r.empty() && r.front() == ' ') r.erase(0, 1);
-    return r;
-}
 }
 
 Saves::Saves(RawFs& card, SaveSystem& sys) : card_(card), sys_(sys), th_([this] { threadSetup("saves"); loop(); }) {}
@@ -210,7 +194,7 @@ std::string Saves::folderFor(u64 app, const std::string& game) {
     std::vector<Entry> dirs;
     card_.list(kDir, dirs);
     for (const Entry& d : dirs) if (d.dir && endsWith(d.name, id)) return joinPath(kDir, d.name);
-    const std::string n = plain(game, 90), dir = joinPath(kDir, (n.empty() ? "Game" : n) + " " + id);
+    const std::string n = plainName(game, 90), dir = joinPath(kDir, (n.empty() ? "Game" : n) + " " + id);
     card_.mkdir(dir);
     return dir;
 }
@@ -218,7 +202,7 @@ std::string Saves::folderFor(u64 app, const std::string& game) {
 std::string Saves::backupPath(const SaveNote& n) {
     const std::string& s = n.stamp;
     const int h = s.size() == 15 ? atoi(s.substr(9, 2).c_str()) : 0;
-    std::string who = plain(n.user, 40);
+    std::string who = plainName(n.user, 40);
     std::string name = (who.empty() ? "Save" : who) + (s.size() == 15 ? ", " + s.substr(0, 4) + "-" + s.substr(4, 2) + "-" + s.substr(6, 2) + ", " + std::to_string(h % 12 ? h % 12 : 12) + "." + s.substr(11, 2) + (h < 12 ? " AM" : " PM") : "");
     if (n.key.index) name += ", " + std::to_string(n.key.index);
     if (n.before) name += " (before restoring)";
