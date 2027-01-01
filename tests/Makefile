@@ -6,7 +6,7 @@ build/qr.o: ../source/qr/qrcodegen.c
 FLAGS := -std=c++20 -O1 -g -Wall -Wextra -I../source -I. -Ifake_libnx
 NX := fake_nx.cpp ../source/platform/switch/usb.cpp
 HDR := $(wildcard ../source/*/*.hpp ../source/*/*/*.hpp *.hpp)
-CORE := ../source/app/core.cpp
+CORE := ../source/app/core.cpp ../source/app/update.cpp
 build/tests: tests.cpp $(NX) $(SRC) $(CORE) $(HDR) $(QR)
 	@mkdir -p build
 	g++ $(FLAGS) $(SAN) -o $@ tests.cpp $(NX) $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread

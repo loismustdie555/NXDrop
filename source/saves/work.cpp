@@ -51,14 +51,16 @@ std::string wrapping(const std::vector<ZipItem>& items) {
     }
     return at;
 }
+// Some emulators note the size of a save in a hidden file beside the game's own ones.
+bool sizeNote(std::string_view name) { return name.starts_with(".") && name.ends_with("_save_size"); }
 struct Content { std::string path; const ZipItem* item; };
 std::vector<Content> contents(const std::vector<ZipItem>& items, bool ours) {
     std::string cut = ours ? "" : wrapping(items);
-    // Ryujinx: a save's whole folder. What counts is in "0".
+    // A save's whole folder from an emulator that keeps two states. What counts is in "0".
     if (!ours && std::any_of(items.begin(), items.end(), [&](const ZipItem& i) { return i.name == cut + "ExtraData0"; }) && std::any_of(items.begin(), items.end(), [&](const ZipItem& i) { return i.name.starts_with(cut + "0/"); })) cut += "0/";
     std::vector<Content> r;
     for (const ZipItem& i : items) {
-        if (i.name.size() <= cut.size() || !i.name.starts_with(cut) || (!ours && (baseName(i.name) == kJksv || baseName(i.name) == ".yuzu_save_size"))) continue;
+        if (i.name.size() <= cut.size() || !i.name.starts_with(cut) || (!ours && (baseName(i.name) == kJksv || sizeNote(baseName(i.name))))) continue;
         r.push_back({"/" + i.name.substr(cut.size()), &i});
         if (i.dir()) r.back().path.pop_back();
     }

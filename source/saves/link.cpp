@@ -174,7 +174,7 @@ private:
         poll(&p, 1, 100);
         return !stop_;
     }
-    static constexpr size_t kMostAtOnce = 16 * 1024;        // goes through the console's own buffers in one piece; Ryujinx breaks from 32 KB on
+    static constexpr size_t kMostAtOnce = 16 * 1024;        // goes through the console's own buffers in one piece; the emulator for the tests breaks from 32 KB on
     int fd_;
     const std::atomic<bool>& stop_;
 };

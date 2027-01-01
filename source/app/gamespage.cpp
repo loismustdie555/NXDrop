@@ -94,6 +94,7 @@ void Screens::askBackup(u64 game) {
     Dialog d;
     d.title = tr("Your own games only. Never share.");
     d.text = tr("Back up only games that you bought legally yourself: your own game cards and your own purchases.\nThe backup is for you alone. Never share it. Don't upload it, send it, sell it or give it to anyone, not even once.\nPassing on copies of games is against the law, and NXDrop is not made for it.");
+    d.firm = noPiracy();
     d.buttons = {{tr("Cancel"), [] {}}, {tr("I Agree"), [this, go] { c_.settings.ownBackups = true; c_.settings.save(c_.fs); go(); }}};
     dialogs_.push_back(std::move(d));
 }

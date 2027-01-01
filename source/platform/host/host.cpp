@@ -207,6 +207,27 @@ Err HostFs::open(const std::string& p, bool w, std::unique_ptr<RawFile>& o) {
 }
 
 void randomBytes(void* d, size_t n) { if (getrandom(d, n, 0) != ssize_t(n)) abort(); }
+bool HostWeb::fetch(const std::string& url, const std::function<bool(const u8*, size_t, u64)>& take, const std::atomic<bool>& stop, Fetched* out, std::string*) {
+    asked++;
+    std::string at = url;
+    for (int i = 0; i < 6; i++) {
+        Answer a;
+        { std::lock_guard g(internetMutex); const auto it = internet.find(at); if (it == internet.end()) return false; a = it->second; }
+        if (!a.leads.empty()) { out->hops.push_back(at = a.leads); continue; }
+        out->status = a.status;
+        if (a.status != 200) return true;
+        for (size_t p = 0; p < a.data.size();) {
+            if (stop || p >= a.breaks) return false;
+            if (slow) std::this_thread::sleep_for(std::chrono::milliseconds(slow));
+            const size_t n = std::min<size_t>(16384, a.data.size() - p);
+            if (!take(reinterpret_cast<const u8*>(a.data.data()) + p, n, a.noSize ? 0 : a.data.size())) return false;
+            p += n;
+        }
+        return true;
+    }
+    return false;
+}
+
 std::vector<u8> HostWeb::page(const std::string& n) {
     std::ifstream f(pages + (n == "index.html" ? "/web/index.html" : "/appicon.png"), std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};

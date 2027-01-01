@@ -1,4 +1,4 @@
-// Tests the PC helper's inside. Arguments: a real Ryujinx folder with the two invented saves, ZIP files made by NXDrop, a folder for work.
+// Tests the PC helper's inside. Arguments: a folder that a real emulator has written, with the two invented saves, ZIP files made by NXDrop, a folder for work.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -40,7 +40,7 @@ static class Test {
         foreach (var x in new[] { "de-AT de", "pt-PT pt", "pt-BR pt-BR", "zh-TW zh-Hant", "zh-HK zh-Hant", "zh-CN zh-Hans", "zh-Hans-SG zh-Hans", "en-GB en", "sv-SE en", "xx en" }) Want(Lang.For(x.Split(' ')[0]) == x.Split(' ')[1], x);
         Lang.Set("en");
         // the log: five starts, nobody's name
-        Want(Log.Clean("C:\\Users\\Anna B\\AppData\\Roaming\\Ryujinx, 3 saves") == "C:\\Users\\user\\AppData\\Roaming\\Ryujinx, 3 saves", "name in a path");
+        Want(Log.Clean("C:\\Users\\Anna B\\AppData\\Roaming\\Any, 3 saves") == "C:\\Users\\user\\AppData\\Roaming\\Any, 3 saves", "name in a path");
         Want(Log.Clean("Kart, 9, Anna [0100ABCD00010000].zip") == "Kart, 9, user [0100ABCD00010000].zip", "name in a save");
         string ld = Path.Combine(Path.GetTempPath(), "nxdrop-log-" + Guid.NewGuid().ToString("N"));
         for (int i = 1; i <= 7; i++) { Log.Open(ld); Log.Line("start " + i); Log.Changed("same"); Log.Changed("same"); }
@@ -54,24 +54,24 @@ static class Test {
         var n = SaveZip.Read(zebra);
         Want(n.App == app && n.Type == 1 && n.User == "Jonas" && n.Game.StartsWith("Ze\u00e9lda") && n.Data > 0 && Note.Parse(n.Text()).Text() == n.Text(), "note");
 
-        // Ryujinx, folder made by Ryujinx itself
+        // two states of every save; folder made by an emulator itself
         var found = Emulator.Find(w, new[] { ryu });
-        Want(found.Count == 1 && found[0] is Ryujinx, "found");
+        Want(found.Count == 1 && found[0] is TwoStates, "found");
         var e = found[0]; e.Running = () => new string[0];
-        Want(Emulator.At(Path.Combine(ryu, "bis"), null) is Ryujinx && Emulator.At(w, null) == null, "folders around it");
+        Want(Emulator.At(Path.Combine(ryu, "bis"), null) is TwoStates && Emulator.At(w, null) == null, "folders around it");
         var s = e.Saves();
-        Want(s.Count == 2 && s.Count(x => x.Type == 3 && x.User == null) == 1 && s.Single(x => x.Type == 1).User.Name == "RyuPlayer", "saves of Ryujinx");
+        Want(s.Count == 2 && s.Count(x => x.Type == 3 && x.User == null) == 1 && s.Single(x => x.Type == 1).User.Name == "Player", "its saves");
         var to = e.Places(n);
         Want(to.Count == 1 && to[0].Data == 0x200000 && to[0].Journal == 0x100000, "place");
         string before = Path.Combine(w, "before"), plain = Path.Combine(w, "plain");
         CopyAll(to[0].Folder, before);
-        e.Running = () => new[] { "explorer", "Ryujinx" };
-        Fails(() => e.Put(zebra, to[0], backups), "Ryujinx is open");
+        e.Running = () => new[] { "explorer", Known.TwoStates[0] };
+        Fails(() => e.Put(zebra, to[0], backups), "the emulator is open");
         Want(Same(before, to[0].Folder), "unchanged while open");
         e.Running = () => new[] { "explorer", "" };
         string kept = e.Put(zebra, to[0], backups);
         SaveZip.Unpack(zebra, plain);
-        Want(Same(plain, to[0].Folder) && Same(plain, Path.Combine(to[0].Home, "1")), "put into Ryujinx");
+        Want(Same(plain, to[0].Folder) && Same(plain, Path.Combine(to[0].Home, "1")), "put in");
         Want(Directory.GetDirectories(Path.Combine(ryu, "bis", "user"), "nxdrop*").Length == 0 && Directory.GetFileSystemEntries(to[0].Home).Length == 5, "nothing left behind");
         string back = Path.Combine(w, "back");
         SaveZip.Unpack(kept, back);
@@ -90,10 +90,10 @@ static class Test {
         Fails(() => e.Put(zebra, gone, backups), "a fault while putting it in");
         Want(Same(Path.Combine(w, "now"), gone.Folder), "unchanged after a fault");
 
-        // yuzu and its family
-        string yz = Path.Combine(w, "eden"), prof = Path.Combine(yz, "nand", "system", "save", "8000000000000010", "su", "avators");
+        // one folder for each user
+        string yz = Path.Combine(w, Known.Folders[2]), prof = Path.Combine(yz, "nand", "system", "save", "8000000000000010", "su", "avators");
         Directory.CreateDirectory(prof);
-        Want(Emulator.Find(w, new string[0]).Single().Name == "Eden", "found by its name");
+        Want(Emulator.Find(w, new string[0]).Single().Name.Equals(Known.Folders[2], StringComparison.OrdinalIgnoreCase), "found by its name");
         var y = Emulator.Find(w, new string[0]).Single(); y.Running = () => new string[0];
         Fails(() => y.Places(n), "no user yet");
         var p = new byte[0x650];
@@ -101,22 +101,30 @@ static class Test {
         BitConverter.GetBytes(7UL).CopyTo(p, 0x10 + 0xC8); Encoding.UTF8.GetBytes("Ben").CopyTo(p, 0x10 + 0xC8 + 40);
         File.WriteAllBytes(Path.Combine(prof, "profiles.dat"), p);
         var pl = y.Places(n);
-        Want(pl.Count == 2 && pl[0].User.Name == "Anna" && pl[1].User.Name == "Ben" && pl[0].Folder.EndsWith(Path.Combine("0000000000000000", "99AABBCCDDEEFF001122334455667788", "0100ABCD00010000")), "users of yuzu");
+        Want(pl.Count == 2 && pl[0].User.Name == "Anna" && pl[1].User.Name == "Ben" && pl[0].Folder.EndsWith(Path.Combine("0000000000000000", "99AABBCCDDEEFF001122334455667788", "0100ABCD00010000")), "its users");
         Want(y.Put(zebra, pl[0], backups) == null && Same(plain, pl[0].Folder), "a new save");
-        File.WriteAllBytes(Path.Combine(pl[0].Folder, ".yuzu_save_size"), new byte[16]);
+        File.WriteAllBytes(Path.Combine(pl[0].Folder, Known.SizeFile), new byte[16]);
         File.WriteAllText(Path.Combine(pl[0].Folder, "extra.txt"), "x");
-        Want(y.Put(zebra, pl[0], backups) != null && File.Exists(Path.Combine(pl[0].Folder, ".yuzu_save_size")) && !File.Exists(Path.Combine(pl[0].Folder, "extra.txt")), "over an existing one");
+        Want(y.Put(zebra, pl[0], backups) != null && File.Exists(Path.Combine(pl[0].Folder, Known.SizeFile)) && !File.Exists(Path.Combine(pl[0].Folder, "extra.txt")), "over an existing one");
         var ys = y.Saves();
-        Want(ys.Count == 1 && ys[0].User.Name == "Anna" && ys[0].Files == Directory.GetFiles(plain, "*", SearchOption.AllDirectories).Length, "saves of yuzu");
+        Want(ys.Count == 1 && ys[0].User.Name == "Anna" && ys[0].Files == Directory.GetFiles(plain, "*", SearchOption.AllDirectories).Length, "saves of its users");
         string got = y.Get(ys[0], Path.Combine(w, "out2")), un = Path.Combine(w, "un");
         SaveZip.Unpack(got, un);
-        Want(Same(plain, un), "from yuzu");
+        Want(Same(plain, un), "taken out");
         string next = Path.Combine(yz, "nand", "user", "save", "account", "8877665544332211" + "00ffeeddccbbaa99", "0100ABCD00010000", "0");
         Directory.CreateDirectory(next);
         Want(y.Places(n)[0].Folder == next, "the newer place");
         Want(y.Places(SaveZip.Read(island)).Single().Folder.EndsWith(Path.Combine(new string('0', 32), "0100ABCD00020000")), "for all users");
         Directory.CreateDirectory(Path.Combine(w, "portable-one", "user", "nand", "user", "save"));
-        Want(Emulator.At(Path.Combine(w, "portable-one"), null) is Yuzu, "portable");
+        Want(Emulator.At(Path.Combine(w, "portable-one"), null) is ByUser, "portable");
+        // every folder the window knows by name, and a program that is open beside it
+        string many = Path.Combine(w, "many");
+        foreach (string x in Known.Folders) Directory.CreateDirectory(Path.Combine(many, x, Known.TwoStates.Any(t => x.StartsWith(t)) ? "bis" : "nand", "user", "save"));
+        var every = Emulator.Find(many, new string[0]);
+        Want(every.Count == Known.Folders.Length && every.Count(x => x is TwoStates) == 2, "all folders found");
+        foreach (var x in every) { var it = x; it.Running = () => new[] { Path.GetFileName(it.Root) }; bool open = false; try { it.MustBeClosed(); } catch (Trouble) { open = true; } Want(open, "sees that it is open: " + it.Name); }
+        Directory.CreateDirectory(Path.Combine(w, "portable-two", "portable", "bis", "user", "save"));
+        Want(Emulator.At(Path.Combine(w, "portable-two"), null).Name == "Emulator" && Emulator.At(Path.Combine(w, "portable-two"), null) is TwoStates, "portable, two states");
 
         // on purpose
         string z = Path.Combine(w, "z.zip"), note = n.Text();

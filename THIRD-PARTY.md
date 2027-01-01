@@ -3,6 +3,7 @@
 |---|---|---|
 | Knowledge of the USB descriptors and of the requests Windows uses: Atmosphere's **haze**; events and dates: **sys-haze** | liamwhite, Atmosphere-NX; ppkantorski, masagrator | GPL-2.0 |
 | **libnx**, crt0, devkitA64 | switchbrew, devkitPro | ISC and others |
+| **curl** (downloading an update) | Daniel Stenberg and others | curl licence |
 | SDL2, SDL2_ttf, SDL2_image | Sam Lantinga and others | zlib |
 | mesa (EGL, OpenGL), libdrm_nouveau | the mesa project, fincs | MIT |
 | FreeType, HarfBuzz, libpng, libjpeg-turbo, libwebp, zlib, bzip2 | their authors | FreeType licence, MIT, libpng, BSD, BSD, zlib, bzip2 |
@@ -11,7 +12,7 @@
 | The two public numbers for the start of a title's parts: **Atmosphere** | Atmosphere-NX | GPL-2.0 |
 | Knowledge about saves (journal, enlarging, packed names since firmware 21), no code taken: **JKSV**, **Checkpoint** | J-D-K; FlagBrew | GPL-3.0 |
 | Knowledge about local wireless in homebrew, no code taken: **ldn-link**, **sm64coopnx**, **switch-examples** | their authors; switchbrew | as stated there |
-| Where emulators keep saves, no code taken: **Ryujinx**, **Eden** (from yuzu) | their teams | MIT, GPL-3.0 |
+| Where emulators keep saves, no code taken: two open-source emulators | their teams | MIT, GPL-3.0 |
 | **QR Code generator library** | Project Nayuki | MIT |
 | Which of Nintendo's names to block: **NH Switch Guide**, **90DNS** | NH Discord Server and contributors; the 90DNS team | as stated there |
 | The idea of a page in the browser, a code to scan and a name ending in .local (no code taken): **3dsDL** | ankushKun | GPL-3.0 |

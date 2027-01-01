@@ -23,6 +23,7 @@ private:
     struct Choice { std::string icon, text; std::function<void()> act; bool danger = false; };
     struct Dialog {                         // a question or a message; buttons at the foot
         std::string title, text, small;     // small: below, in small letters
+        std::string firm;                   // between them: what nobody should overlook
         std::vector<Button> buttons;
         int focus = 0;
         bool escape = true;                 // B closes it
@@ -54,7 +55,11 @@ private:
     void settingsPage(Rect r, bool active);
     void languageMenu();
     void aboutPage(Rect r, bool active);
+    static std::string noPiracy();
     void troubleBox();
+    void updateNews(const Updater::View& v);
+    void updateBox();
+    void askOlder();
     void gamesPage(Rect r, bool active);    // gamespage.cpp
     void packBox();
     void packChoice(const Packer::View& v);
@@ -118,6 +123,7 @@ private:
     double statusAt_ = -10;
     bool systemDark_ = false;
     int history_ = 0;
+    int aboutCur_ = 0;                      // 0: updates, 1: the older version, 2: how to report a fault
     float historyScroll_ = 0;
 
     std::string dir_;                       // empty: not read yet

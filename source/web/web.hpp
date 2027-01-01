@@ -19,6 +19,10 @@ struct WebHost {
     virtual u32 address() = 0;                                      // network byte order; 0: not connected
     virtual std::vector<u8> page(const std::string& name) = 0;
     virtual bool flightMode() { return false; }
+    // One file from the internet, encrypted and with the other side's papers checked. take() gets it piece by piece (total: 0 if
+    // it isn't known) and returns false to stop. hops: the addresses it was sent on to.
+    struct Fetched { int status = 0; std::vector<std::string> hops; };
+    virtual bool fetch(const std::string& url, const std::function<bool(const u8* d, size_t n, u64 total)>& take, const std::atomic<bool>& stop, Fetched* out, std::string* why) { (void)url; (void)take; (void)stop; (void)out; (void)why; return false; }
     // Do Nintendo's servers answer this console? Asked through the console's own name service, where Atmosphere redirects
     // names. That works without Wi-Fi, too: a blocked name never leaves the console.
     enum Nintendo { Checking, Blocked, Open, Outdated };            // Outdated: blocked only for old programs, Atmosphere is too old for this firmware

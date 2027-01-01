@@ -218,7 +218,7 @@ const u8 kWord[16] = {'N', 'X', 'D', 'r', 'o', 'p', ' ', 's', 'a', 'v', 'e', 's'
 thread_local u64 g_callAs = 0;
 u64 noGame() {
 #ifdef NXD_EMULATOR
-    return 0x51;                                            // Ryujinx has no pm:dmnt, and doesn't look at the number
+    return 0x51;                                            // an emulator has no pm:dmnt, and doesn't look at the number
 #endif
     static const u64 pid = [] {
         u64 p = 0;
@@ -434,7 +434,7 @@ std::string openedWith() {
 }
 
 #ifdef NXD_EMULATOR
-// The whole way through the file system service itself, with invented games. Ryujinx has a real implementation of saves.
+// The whole way through the file system service itself, with invented games. Needs an emulator with a real implementation of saves.
 void testSaves() {
     int bad = 0, all = 0;
     auto want = [&](bool ok, const char* what) { all++; if (!ok) bad++; logLine("selftest: saves: %s %s", what, ok ? "good" : "WRONG"); };

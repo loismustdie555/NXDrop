@@ -43,7 +43,7 @@ grep "^monkey:" monkey.log
 if command -v mcs >/dev/null; then
     pc/build.sh "$V" "$PWD/out/NXDrop Saves.exe" || { echo "STOPPED: the PC window doesn't compile"; exit 1; }
     rm -rf build/sample; mkdir -p build/sample; tar xJf tests/emulator-sample.tar.xz -C build/sample
-    tests/pc_test.sh "$PWD/build/sample/ryu-sample" > pc.log 2>&1 || { tail pc.log; echo "STOPPED: tests of the PC window"; exit 1; }; grep "^pc:" pc.log
+    tests/pc_test.sh "$PWD/build/sample/emulator-sample" > pc.log 2>&1 || { tail pc.log; echo "STOPPED: tests of the PC window"; exit 1; }; grep "^pc:" pc.log
 else echo "NOT RUN: the PC window (mono-mcs)"; fi
 if [ -x tests/build/mtp_server ]; then rm -f tests/build/mtp_server; fi
 make -C tests foreign > foreign.log 2>&1 || { cat foreign.log | tail; echo "STOPPED: test with libmtp"; exit 1; }

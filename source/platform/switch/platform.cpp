@@ -16,6 +16,8 @@
 #include <switch.h>
 #include <sys/stat.h>
 
+extern "C" { extern int __system_argc; extern char** __system_argv; }
+
 namespace nxd {
 
 double nowSeconds() { return double(armTicksToNs(armGetSystemTick())) / 1e9; }
@@ -165,6 +167,14 @@ bool keyboard(const std::string& title, const std::string& start, std::string* o
     if (R_FAILED(rc) || !b[0]) return false;
     *out = b.data();
     return true;
+}
+
+std::string ownFile() {
+#ifdef NXD_EMULATOR
+    return "/switch/NXDrop/NXDrop.nro";                     // the emulator for the tests doesn't say
+#endif
+    const std::string p = envHasArgv() && __system_argc > 0 && __system_argv[0] ? __system_argv[0] : "";
+    return p.starts_with("sdmc:/") && lower(p).ends_with(".nro") ? p.substr(5) : "";
 }
 
 bool startProgram(const std::string& path) {

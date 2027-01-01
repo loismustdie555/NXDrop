@@ -28,7 +28,7 @@ namespace {
 
 constexpr size_t kMostHeader = 16 * 1024, kMostBody = 64 * 1024, kMostConns = 24;
 #ifdef NXD_EMULATOR
-constexpr size_t kAtOnce = 16 * 1024;           // Ryujinx breaks from 32 KB on
+constexpr size_t kAtOnce = 16 * 1024;           // the emulator for the tests breaks from 32 KB on
 #else
 constexpr size_t kAtOnce = 64 * 1024;
 #endif

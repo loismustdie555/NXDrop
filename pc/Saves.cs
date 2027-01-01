@@ -84,7 +84,7 @@ public static class Words {
 // A ZIP file with a save in it.
 public static class SaveZip {
     public const long Most = 4L * 1024 * 1024 * 1024;
-    const string SizeFile = ".yuzu_save_size";
+    const string SizeFile = Known.SizeFile;
     public class Item { public string Name; public uint Crc; public long Size; public bool Folder { get { return Name.EndsWith("/"); } } }
 
     static readonly uint[] table = Enumerable.Range(0, 256).Select(i => { uint c = (uint)i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ c >> 1 : c >> 1; return c; }).ToArray();
@@ -204,13 +204,21 @@ public static class SaveZip {
 
 // ---- emulators ----
 
+// The only place with names. The program needs them to find the saves on this PC, and to see whether something is open that
+// would overwrite them. NXDrop contains no emulator, and doesn't say where to get one.
+public static class Known {
+    public static readonly string[] Folders = { "Ryujinx", "Ryujinx-LDN", "eden", "citron", "sudachi", "suyu", "torzu", "yuzu", "yuzu-early-access" };
+    public static readonly string[] TwoStates = { "Ryujinx" }, ByUser = { "yuzu", "eden", "citron", "sudachi", "suyu", "torzu" };
+    public const string SizeFile = ".yuzu_save_size";
+}
+
 public class EmuUser { public ulong A, B; public string Name; }
 public class EmuSave {
     public ulong App;
     public int Type = 1, Index;
     public EmuUser User;                        // null: for the whole console
     public string Folder;                       // the files themselves
-    public string Home;                         // Ryujinx: the folder with 0 and 1 in it
+    public string Home;                         // TwoStates: the folder with 0 and 1 in it
     public string Game = "";
     public DateTime Changed;
     public long Bytes;
@@ -282,15 +290,15 @@ public abstract class Emulator {
     // Is this folder, or one that is usually around or in it, the home of an emulator?
     public static Emulator At(string folder, string name) {
         foreach (string r in new[] { folder, Path.Combine(folder, "portable"), Path.Combine(folder, "user"), Path.GetDirectoryName(folder) ?? folder }) {
-            if (Directory.Exists(Path.Combine(r, "bis", "user", "save"))) return new Ryujinx { Root = r, Name = name ?? "Ryujinx" };
-            if (Directory.Exists(Path.Combine(r, "nand", "user", "save")) || Directory.Exists(Path.Combine(r, "nand", "system", "save"))) return new Yuzu { Root = r, Name = name ?? Nice(Path.GetFileName(r.TrimEnd('\\', '/'))) };
+            if (Directory.Exists(Path.Combine(r, "bis", "user", "save"))) return new TwoStates { Root = r, Name = name ?? Nice(Path.GetFileName(r.TrimEnd('\\', '/'))) };
+            if (Directory.Exists(Path.Combine(r, "nand", "user", "save")) || Directory.Exists(Path.Combine(r, "nand", "system", "save"))) return new ByUser { Root = r, Name = name ?? Nice(Path.GetFileName(r.TrimEnd('\\', '/'))) };
         }
         return null;
     }
-    static string Nice(string s) { return string.IsNullOrEmpty(s) || s.Equals("user", StringComparison.OrdinalIgnoreCase) ? "Emulator" : char.ToUpperInvariant(s[0]) + s.Substring(1); }
+    static string Nice(string s) { return string.IsNullOrEmpty(s) || s.Equals("user", StringComparison.OrdinalIgnoreCase) || s.Equals("portable", StringComparison.OrdinalIgnoreCase) ? "Emulator" : char.ToUpperInvariant(s[0]) + s.Substring(1); }
     public static List<Emulator> Find(string appData, IEnumerable<string> further) {
         var r = new List<Emulator>();
-        foreach (var x in new[] { "Ryujinx", "Ryujinx-LDN", "eden", "citron", "sudachi", "suyu", "torzu", "yuzu", "yuzu-early-access" }) {
+        foreach (var x in Known.Folders) {
             string p = Path.Combine(appData, x);
             var e = Directory.Exists(p) ? At(p, Nice(x)) : null;
             if (e != null && e.Root == p) r.Add(e);
@@ -301,10 +309,10 @@ public abstract class Emulator {
 }
 
 // Every save is a folder with a running number. "0" holds what counts, "1" the state while a game is running, and
-// ExtraData0 says whose it is. The list of all saves is a file of its own that only Ryujinx may write: a save that
+// ExtraData0 says whose it is. The list of all saves is a file of its own that only the emulator may write: a save that
 // isn't there yet has to be made by the game.
-public class Ryujinx : Emulator {
-    public override string[] Programs { get { return new[] { "Ryujinx" }; } }
+public class TwoStates : Emulator {
+    public override string[] Programs { get { return Known.TwoStates; } }
     protected override string Temp { get { return Path.Combine(Root, "bis", "user"); } }
     public override List<EmuUser> Users() {
         var r = new List<EmuUser>();
@@ -350,7 +358,7 @@ public class Ryujinx : Emulator {
     }
     public override List<EmuSave> Places(Note n) {
         var r = Saves().Where(s => s.App == n.App && s.Type == n.Type && s.Index == n.Index).ToList();
-        if (r.Count == 0) throw new Trouble(Lang.T("{1} has no save of {2} yet. Start the game in {1} until it has saved once, close {1}, then try again.", "Ryujinx", n.Game.Length > 0 ? n.Game : Lang.T("this game")));
+        if (r.Count == 0) throw new Trouble(Lang.T("{1} has no save of {2} yet. Start the game in {1} until it has saved once, close {1}, then try again.", Name, n.Game.Length > 0 ? n.Game : Lang.T("this game")));
         return r;
     }
     protected override void Swap(string fresh, EmuSave to, string aside) {
@@ -373,9 +381,9 @@ public class Ryujinx : Emulator {
     }
 }
 
-// yuzu and everything made from it: one folder for each user, in it one for each game.
-public class Yuzu : Emulator {
-    public override string[] Programs { get { return new[] { "yuzu", "eden", "citron", "sudachi", "suyu", "torzu" }; } }
+// One folder for each user, in it one for each game.
+public class ByUser : Emulator {
+    public override string[] Programs { get { return Known.ByUser; } }
     protected override string Temp { get { return Path.Combine(Root, "nand"); } }
     string Old { get { return Path.Combine(Root, "nand", "user", "save", "0000000000000000"); } }
     static string OldName(ulong a, ulong b) { return b.ToString("X16") + a.ToString("X16"); }
@@ -430,12 +438,12 @@ public class Yuzu : Emulator {
         if (n.Index != 0) throw new Trouble(Lang.T("This game keeps several saves for one user. {} can't take them apart.", Name));
         if (n.Type == 3) return new List<EmuSave> { Make(n.App, null) };
         var r = Users().Select(u => Make(n.App, u)).ToList();
-        if (r.Count == 0) throw new Trouble(Name + " has no user yet. Start any game in it once, close it, then try again.");
+        if (r.Count == 0) throw new Trouble(Lang.T("{1} has no user yet. Start any game in {1} once, close {1}, then try again.", Name));
         return r;
     }
     protected override void Swap(string fresh, EmuSave to, string aside) {
-        string size = Path.Combine(to.Folder, ".yuzu_save_size");
-        if (File.Exists(size)) File.Copy(size, Path.Combine(fresh, ".yuzu_save_size"));
+        string size = Path.Combine(to.Folder, Known.SizeFile);
+        if (File.Exists(size)) File.Copy(size, Path.Combine(fresh, Known.SizeFile));
         bool there = Directory.Exists(to.Folder);
         try {
             if (there) Files.Move(to.Folder, aside); else Directory.CreateDirectory(Path.GetDirectoryName(to.Folder));

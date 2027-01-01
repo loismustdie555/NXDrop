@@ -28,7 +28,7 @@ It stands on the work of many wonderful creators. Please visit them, try what th
 | `Read for facts` | [BernardoGiordano and FlagBrew, Checkpoint](https://github.com/BernardoGiordano/Checkpoint) | saves, packed names |
 | `Read for facts` | [CL0SSIFY, ldn-link](https://github.com/CL0SSIFY/ldn-link), [KakarottoCake, sm64coopnx](https://github.com/KakarottoCake/sm64coopnx), [xiaolizi23, civswitch-ldn-nx](https://github.com/xiaolizi23/civswitch-ldn-nx) | local wireless in homebrew |
 | `Read for facts` | [switchbrew, switch-examples](https://github.com/switchbrew/switch-examples) and the [switchbrew wiki](https://switchbrew.org) | how the console's services work |
-| `Read for facts` | the teams of Ryujinx and Eden | where emulators keep their saves |
+| `Read for facts` | the teams of two open-source emulators | where emulators keep their saves |
 | `Read for facts` | [NH Discord Server, Switch Guide](https://github.com/nh-server/switch-guide), [90DNS](https://gitlab.com/a/90dns) | which of Nintendo's names to block |
 
 ## Libraries, pictures, tools
@@ -36,6 +36,7 @@ It stands on the work of many wonderful creators. Please visit them, try what th
 |---|---|---|
 | `Built with` | [switchbrew, libnx](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | the base of homebrew on the Switch |
 | `Built with` | [SDL2](https://www.libsdl.org), [mesa](https://www.mesa3d.org), [FreeType](https://freetype.org), [HarfBuzz](https://github.com/harfbuzz/harfbuzz), [libwebp](https://github.com/webmproject/libwebp), libpng, libjpeg-turbo, zlib, bzip2 | drawing and pictures |
+| `Built with` | [curl](https://curl.se), Daniel Stenberg | downloading an update |
 | `Built with` | [Zstandard](https://github.com/facebook/zstd) | unpacking |
 | `Code in here` | [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) | the code to scan with a phone |
 | `Code in here` | [Lucide](https://github.com/lucide-icons/lucide) and [Feather](https://github.com/feathericons/feather) | icons |

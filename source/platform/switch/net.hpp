@@ -16,6 +16,7 @@ public:
     u32 address() override;
     std::vector<u8> page(const std::string& name) override;
     bool flightMode() override;
+    bool fetch(const std::string& url, const std::function<bool(const u8*, size_t, u64)>& take, const std::atomic<bool>& stop, Fetched* out, std::string* why) override;
     Nintendo nintendo() override;
     bool block(std::string* why) override;
 };

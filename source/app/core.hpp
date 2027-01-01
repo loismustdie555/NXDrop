@@ -1,6 +1,7 @@
 // NXDrop: everything behind the screens, put together.
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+#include "app/update.hpp"
 #include "core/worker.hpp"
 #include "install/pack.hpp"
 #include "mtp/responder.hpp"
@@ -21,6 +22,7 @@ struct Settings {
     bool protect = true;             // keep system folders safe
     bool askForNsp = true;           // ask when a title file arrives on the SD card
     bool wifi = true;                // files over Wi-Fi as soon as that page is open
+    bool updates = true;             // look for a newer NXDrop once a day
     std::string language;            // "de", "zh-Hans"; empty: the one of the console
     bool ownBackups = false;         // has agreed: backups only of own games, never shared
     bool overWifi = false;           // saves to another console: over the router instead of directly
@@ -66,6 +68,7 @@ struct Core {
     SaveStore saveDrive;
     WebHost& webHost;
     WebServer web;
+    Updater update;
     Beacon me;                       // how other consoles see this one
     std::unique_ptr<FileJobs> jobs;
     Responder* mtp = nullptr;        // set while the USB part runs

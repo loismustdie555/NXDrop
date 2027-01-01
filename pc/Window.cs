@@ -60,6 +60,7 @@ class Help : Form {
         Action<string, Font, Color, int> add = (s, f, c, below) => t.Controls.Add(new Label { Text = s, Font = f, ForeColor = c, AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(0, 0, 0, below), UseMnemonic = false });
         add(Lang.T("Something went wrong?"), Look.Of(14, FontStyle.Bold), Look.Ink, 12);
         add(Lang.T("1. Click \"{}\" and \"{}\".\n2. Drag the files from the folder into the report.\n3. Say what you did just before it happened.", Lang.T("Open the Folder"), Lang.T("Open the Web Page")), Look.Of(11), Look.Ink, 12);
+        add(Lang.T("I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy."), Look.Of(10, FontStyle.Bold), Look.Ink, 12);
         add(Lang.T("The files hold only notes about this program: no saves and no names of users. A report needs a free GitHub account. Nothing is ever sent by itself."), Look.Of(9), Look.Soft, 14);
         var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MaximumSize = new Size(580, 0), Margin = new Padding(0) };
         row.Controls.Add(Look.Button(Lang.T("Open the Folder"), true, (s, e) => Go(Log.Folder)));

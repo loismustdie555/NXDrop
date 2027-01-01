@@ -1042,13 +1042,190 @@ static void consoleSlept() {                       // the loop from main.cpp, wi
     th.join();
 }
 
+// A newer NXDrop from the internet. Whatever goes wrong: the one that is there stays there, and nothing is left lying around.
+static void updates() {
+    using U = Updater;
+    for (const char* x : {"0.3.7", "10.0.0", "0.0.1", "1.22.333"}) { int n[3]; CHECK(U::parse(x, n)); }
+    for (const char* x : {"", "0.3", "0.3.7.1", "0.3.7 ", "v0.3.7", "0..7", "0.3.", "a.b.c", "-1.0.0", "0.3.999999", "0.3.7-beta", "0,3,7"}) { int n[3]; CHECK(!U::parse(x, n)); }
+    CHECK(U::newer("0.3.8", "0.3.7") && U::newer("0.3.10", "0.3.9") && U::newer("0.4.0", "0.3.99") && U::newer("1.0.0", "0.9.9"));
+    CHECK(!U::newer("0.3.7", "0.3.7") && !U::newer("0.3.6", "0.3.7") && !U::newer("0.2.9", "0.3.0") && !U::newer("x", "0.3.7") && !U::newer("9.9.9", "x"));
+    const std::string page = U::kPage;
+    SAME(U::versionIn({page + "download/v0.3.8/SHA256SUMS.txt", "https://release-assets.githubusercontent.com/x"}), std::string("0.3.8"));
+    for (const char* x : {"http://github.com/Loismustdie555/NXDrop/releases/download/v9.9.9/a", "https://github.com.evil.example/x/releases/download/v9.9.9/a", "https://github.com/x/releases/tag/v9.9.9", "https://github.com/x/releases/download/v9.9.9-rc/a", "https://github.com/x/releases/download/v", ""}) SAME(U::versionIn({x}), std::string());
+    const std::string good(64, 'a');
+    SAME(U::sumFor("zz\r\n" + good + "  NXDrop.nro\r\n", "NXDrop.nro"), good);
+    SAME(U::sumFor(std::string(64, 'A') + " *NXDrop.nro", "NXDrop.nro"), good);
+    for (const std::string& x : {good + "  other.nro\n", good + "  NXDrop.nro.txt\n", good + " NXDrop.nro\n", good.substr(1) + "g  NXDrop.nro\n", good.substr(1) + "  NXDrop.nro\n", std::string(), std::string("\n\n\n")}) SAME(U::sumFor(x, "NXDrop.nro"), std::string());
+
+    const std::string d = "/tmp/nxd-update", own = "/switch/NXDrop.nro";
+    auto sumOf = [](const std::string& s) { Sha256 h; h.update(s.data(), s.size()); u8 o[32]; h.finish(o); std::string r; char b[3]; for (u8 x : o) { snprintf(b, 3, "%02x", x); r += b; } return r; };
+    auto make = [](size_t n, char c) { std::string s(n, c); s.replace(16, 4, "NRO0"); const u32 k = u32(n - 100); s.replace(24, 4, reinterpret_cast<const char*>(&k), 4); return s; };
+    const std::string fresh = make(5'300'000, 'n');
+    auto text = [](const std::string& p) { std::ifstream f(p, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); };
+    struct World { HostFs fs; HostWeb web; std::unique_ptr<Updater> u; };
+    auto world = [&](const std::string& mine) {
+        fs::remove_all(d); fs::create_directories(d + "/switch/NXDrop");
+        std::ofstream(d + own) << "the old one";
+        auto w = std::unique_ptr<World>(new World{HostFs(d), {}, {}});
+        w->web.internet[page + "latest/download/SHA256SUMS.txt"] = {page + "download/v0.3.8/SHA256SUMS.txt", ""};
+        w->web.internet[page + "download/v0.3.8/SHA256SUMS.txt"] = {"https://cdn.example/sums", ""};
+        w->web.internet["https://cdn.example/sums"] = {"", sumOf(fresh) + "  NXDrop.nro\n" + good + "  Other.zip\n"};
+        w->web.internet[page + "download/v0.3.8/NXDrop.nro"] = {"https://cdn.example/nro", ""};
+        w->web.internet["https://cdn.example/nro"] = {"", fresh};
+        w->u = std::make_unique<Updater>(w->fs, w->web, mine);
+        w->u->file = own;
+        return w;
+    };
+    auto till = [](Updater& u) { for (int i = 0; i < 1000; i++) { const auto s = u.view().state; if (s != U::Looking && s != U::Loading) return s; std::this_thread::sleep_for(std::chrono::milliseconds(5)); } return u.view().state; };
+    auto clean = [&] { int n = 0; for (auto& e : fs::recursive_directory_iterator(d)) if (e.is_regular_file() && e.path().filename() != "versions.txt" && e.path().extension() != ".copy" && e.path().parent_path().filename() != "NXDrop Versions") n++; return n == 1; };
+    auto kept = [&] { return text(d + own) == "the old one" && clean(); };
+    auto dayOf = [&] { const std::string t = text(d + U::kNotes); const size_t a = t.find("day=") + 4; return t.substr(a, t.find('\n', a) - a); };
+    U::View v;
+
+    {   // as it should be
+        auto w = world("0.3.7");
+        CHECK(!w->u->load());                                                // nothing was found yet
+        CHECK(w->u->look()); CHECK(till(*w->u) == U::Found); SAME(w->u->view().version, std::string("0.3.8"));
+        CHECK(w->u->takeNews(&v) && v.state == U::Found && !w->u->takeNews(&v));
+        CHECK(kept());
+        CHECK(w->u->load()); CHECK(till(*w->u) == U::Ready);
+        CHECK(text(d + own) == fresh && clean());
+        CHECK(w->u->takeNews(&v) && v.state == U::Ready && v.done == fresh.size() && v.total == fresh.size());
+    }
+    for (const char* mine : {"0.3.8", "0.3.9", "1.0.0"}) { auto w = world(mine); w->u->look(); CHECK(till(*w->u) == U::Newest); CHECK(!w->u->load()); CHECK(kept()); }
+    {   // the file was not there before: in another folder
+        auto w = world("0.3.7"); w->u->file = "/switch/NXDrop/NXDrop.nro"; w->u->look(); till(*w->u); CHECK(w->u->load()); CHECK(till(*w->u) == U::Ready); CHECK(text(d + "/switch/NXDrop/NXDrop.nro") == fresh && text(d + own) == "the old one");
+    }
+    // nothing to be found out
+    auto lost = [&](const char* what, auto change) { auto w = world("0.3.7"); change(*w); w->u->look(); if (till(*w->u) != U::Failed) { g_bad++; std::cout << "  WRONG: " << what << "\n"; } g_checks++; CHECK(w->u->takeNews(&v) && !v.why.empty() && !v.loading); CHECK(!w->u->load()); CHECK(kept() && !fs::exists(d + U::kNotes)); };
+    lost("no internet", [](World& w) { w.web.internet.clear(); });
+    lost("no Wi-Fi", [](World& w) { w.web.ip = 0; });
+    lost("no release", [&](World& w) { w.web.internet["https://cdn.example/sums"].status = 404; });
+    lost("no such file in the list", [&](World& w) { w.web.internet["https://cdn.example/sums"].data = good + "  Other.zip\n"; });
+    lost("a page instead of the list", [&](World& w) { w.web.internet["https://cdn.example/sums"].data = "<html>Log in to the hotel's Wi-Fi</html>"; });
+    lost("an endless list", [&](World& w) { w.web.internet["https://cdn.example/sums"].data = std::string(3'000'000, '\n'); });
+    lost("led somewhere else", [&](World& w) { w.web.internet[page + "latest/download/SHA256SUMS.txt"].leads = "https://cdn.example/sums"; });
+    lost("a circle", [&](World& w) { w.web.internet["https://cdn.example/sums"] = {"https://cdn.example/sums", ""}; });
+    // found, but the file is not what it should be
+    auto spoiled = [&](const char* what, auto change) { auto w = world("0.3.7"); w->u->look(); CHECK(till(*w->u) == U::Found); w->u->takeNews(&v); change(*w); CHECK(w->u->load()); if (till(*w->u) != U::Failed) { g_bad++; std::cout << "  WRONG: " << what << "\n"; } g_checks++; CHECK(w->u->takeNews(&v) && v.loading && !v.why.empty()); std::cout << "    " << what << ": " << v.why << "\n"; if (!kept()) { g_bad++; std::cout << "  WRONG, the old one: " << what << "\n"; } g_checks++; };
+    auto& nro = *new std::string("https://cdn.example/nro");
+    spoiled("one bit different", [&](World& w) { w.web.internet[nro].data[4'000'000] ^= 1; });
+    spoiled("too short", [&](World& w) { w.web.internet[nro].data.resize(5'000'000); });
+    spoiled("cut off", [&](World& w) { w.web.internet[nro].breaks = 3'000'000; });
+    spoiled("nothing", [&](World& w) { w.web.internet[nro].data.clear(); });
+    spoiled("gone", [&](World& w) { w.web.internet[nro].status = 404; });
+    spoiled("size not known", [&](World& w) { w.web.internet[nro].noSize = true; });
+    spoiled("card full", [&](World& w) { w.fs.freeSpace = 1 << 20; });
+    spoiled("card with a fault", [&](World& w) { w.fs.failAfter = 2'000'000; });
+    spoiled("no address any more", [&](World& w) { w.web.internet.clear(); });
+    {   // right check sum, but no program
+        auto w = world("0.3.7"); const std::string junk(100'000, 'x');
+        w->web.internet["https://cdn.example/sums"].data = sumOf(junk) + "  NXDrop.nro\n"; w->web.internet[nro].data = junk;
+        w->u->look(); CHECK(till(*w->u) == U::Found); w->u->load(); CHECK(till(*w->u) == U::Failed); CHECK(kept());
+    }
+    {   // the exchange itself fails: its folder is gone
+        auto w = world("0.3.7"); w->u->file = "/switch/Nowhere/NXDrop.nro"; w->u->look(); till(*w->u); CHECK(w->u->load()); CHECK(till(*w->u) == U::Failed); CHECK(text(d + own) == "the old one" && !fs::exists(d + U::kPart));
+    }
+    {   // called off in the middle, then again
+        auto w = world("0.3.7"); w->u->look(); till(*w->u); w->u->takeNews(&v);
+        w->web.slow = 4; CHECK(w->u->load()); CHECK(!w->u->load() && !w->u->look());                // one at a time
+        while (w->u->view().done < 500'000) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        w->u->cancel(); CHECK(till(*w->u) == U::Found); CHECK(!w->u->takeNews(&v)); CHECK(kept());
+        w->web.slow = 0; CHECK(w->u->load()); CHECK(till(*w->u) == U::Ready); CHECK(text(d + own) == fresh);
+    }
+    {   // closed in the middle
+        auto w = world("0.3.7"); w->u->look(); till(*w->u); w->web.slow = 4; w->u->load(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); w->u.reset(); CHECK(kept());
+    }
+    {   // by itself: once a day, quiet when there is nothing new, and it clears away what was left over
+        auto w = world("0.3.7"); s64 day = 20819; w->u->today = [&] { return day; };
+        std::ofstream(d + "/switch/NXDrop/update.part") << "half"; std::ofstream(d + "/switch/NXDrop/update.old") << "old";
+        auto quiet = [&] { w->u->byItself(true); for (int i = 0; i < 400 && !w->u->takeNews(&v); i++) { std::this_thread::sleep_for(std::chrono::milliseconds(2)); if (i == 399) return false; } return true; };
+        CHECK(quiet() && v.state == U::Found); CHECK(kept()); SAME(dayOf(), std::string("20819"));
+        const int asked = w->web.asked; CHECK(!quiet()); SAME(int(w->web.asked), asked);           // the same day
+        day++; CHECK(quiet()); CHECK(w->web.asked == asked + 1);
+        day = 3; CHECK(quiet());                                                                    // a clock that was set back
+        w->u = std::make_unique<Updater>(w->fs, w->web, "0.3.8"); w->u->file = own; w->u->today = [] { return s64(9); }; CHECK(!quiet()); SAME(dayOf(), std::string("9"));
+        w->u->today = [] { return s64(10); }; w->web.internet.clear(); CHECK(!quiet()); SAME(dayOf(), std::string("9"));      // no answer: the next start asks again
+    }
+    {   // Wi-Fi comes later, or not at all
+        auto w = world("0.3.7"); w->web.ip = 0; w->u->byItself(true); std::this_thread::sleep_for(std::chrono::milliseconds(100)); CHECK(!w->web.asked); w->web.ip = 1;
+        bool came = false; for (int i = 0; i < 300 && !came; i++) { came = w->u->takeNews(&v); std::this_thread::sleep_for(std::chrono::milliseconds(10)); } CHECK(came && v.state == U::Found);
+        auto n = world("0.3.7"); n->web.ip = 0; n->u->patience = 0.1; n->u->byItself(true); std::this_thread::sleep_for(std::chrono::milliseconds(1500)); CHECK(!n->web.asked && !n->u->takeNews(&v) && n->u->look());
+        auto c = world("0.3.7"); c->web.ip = 0; c->u->byItself(true); const double t = nowSeconds(); c->u.reset(); CHECK(nowSeconds() - t < 1.2);
+    }
+    // ---- the version before ----
+    const std::string dir = d + U::kVersions;
+    auto names = [&] { std::string r; std::vector<std::string> l; if (fs::exists(dir)) for (auto& e : fs::directory_iterator(dir)) if (e.path().extension() == ".nro") l.push_back(e.path().stem()); for (auto& e : fs::directory_iterator(d + "/switch/NXDrop")) if (e.path().extension() == ".copy") l.push_back("(" + e.path().stem().string() + ")"); std::sort(l.begin(), l.end()); for (auto& x : l) r += x + ";"; return r; };
+    // A version is put there by hand or by an update, and opened.
+    auto open = [&](const std::string& version, const std::string& at, bool look = false) {
+        auto w = std::unique_ptr<World>(new World{HostFs(d), {}, {}});
+        w->web.internet[page + "latest/download/SHA256SUMS.txt"] = {page + "download/v0.3.8/SHA256SUMS.txt", ""};
+        w->web.internet[page + "download/v0.3.8/SHA256SUMS.txt"] = {"", sumOf(fresh) + "  NXDrop.nro\n"};
+        w->web.internet[page + "download/v0.3.8/NXDrop.nro"] = {"", fresh};
+        w->u = std::make_unique<Updater>(w->fs, w->web, version); w->u->file = at; w->u->byItself(look);
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        return w;
+    };
+    auto lay = [&](const std::string& p, const std::string& s) { fs::remove(d + p); std::ofstream(d + p, std::ios::binary) << s; };
+    auto backTo = [&](Updater& u) { CHECK(u.back()); return till(u); };
+    const std::string v1 = make(3'000'000, 'a'), v2 = make(3'100'000, 'b'), v3 = make(3'100'000, 'c');
+    fs::remove_all(d); fs::create_directories(d + "/switch/NXDrop");
+    {
+        lay(own, v1);
+        { auto w = open("0.3.5", own); SAME(names(), std::string("(NXDrop 0.3.5);")); CHECK(!fs::exists(dir)); SAME(w->u->view().older, std::string()); CHECK(!w->u->back()); }
+        { auto w = open("0.3.5", own); SAME(names(), std::string("(NXDrop 0.3.5);")); }
+        lay(own, v2);                                                            // copied over by hand
+        { auto w = open("0.3.6", own); SAME(names(), std::string("NXDrop 0.3.5;NXDrop 0.3.6;")); SAME(w->u->view().older, std::string("0.3.5")); CHECK(text(dir + "/NXDrop 0.3.6.nro") == v2 && text(dir + "/NXDrop 0.3.5.nro") == v1); }
+        { auto w = open("0.3.6", own, true); CHECK(w->u->takeNews(&v) && v.state == U::Found && v.older == "0.3.5"); CHECK(w->u->load()); CHECK(till(*w->u) == U::Ready && text(d + own) == fresh); SAME(names(), std::string("NXDrop 0.3.5;NXDrop 0.3.6;")); }
+        { auto w = open("0.3.8", own); SAME(names(), std::string("NXDrop 0.3.6;NXDrop 0.3.8;")); SAME(w->u->view().older, std::string("0.3.6"));       // the one before the one before is gone
+          CHECK(backTo(*w->u) == U::Ready); CHECK(w->u->takeNews(&v) && v.back && v.older == "0.3.6"); CHECK(text(d + own) == v2); SAME(names(), std::string("NXDrop 0.3.6;NXDrop 0.3.8;")); CHECK(!fs::exists(d + U::kPart) && !fs::exists(d + U::kOld)); }
+        // back on the older one: it doesn't ask every day about the one that was left, but shows it if asked
+        fs::remove(d + U::kNotes); std::ofstream(d + U::kNotes) << "day=1\nskip=\ncurrent=0.3.8\nfile=" << own << "\n";
+        { auto w = open("0.3.6", own, true); CHECK(w->web.asked == 1 && !w->u->takeNews(&v)); SAME(w->u->view().older, std::string("0.3.8")); CHECK(w->u->look()); CHECK(till(*w->u) == U::Found); }
+        { auto w = open("0.3.6", own); CHECK(text(d + U::kNotes).find("skip=0.3.8\n") != std::string::npos); CHECK(backTo(*w->u) == U::Ready); CHECK(text(d + own) == fresh); }       // and forward again
+        { auto w = open("0.3.8", own); CHECK(text(d + U::kNotes).find("skip=\n") != std::string::npos); SAME(w->u->view().older, std::string("0.3.6")); }
+        // the new one doesn't open: the kept copy is opened from the Homebrew Menu
+        const std::string copy = std::string(U::kVersions) + "/NXDrop 0.3.6.nro";
+        { auto w = open("0.3.6", copy, true); CHECK(w->u->takeNews(&v) && v.state == U::Kept && v.older == "0.3.6"); SAME(w->u->home(), own); CHECK(!w->web.asked); CHECK(text(d + own) == fresh);
+          CHECK(backTo(*w->u) == U::Ready); CHECK(text(d + own) == v2 && text(d + copy) == v2); SAME(names(), std::string("NXDrop 0.3.6;NXDrop 0.3.8;")); }
+        { auto w = open("0.3.6", own); CHECK(!w->u->takeNews(&v)); }
+        { auto w = open("0.3.6", copy); CHECK(!w->u->takeNews(&v)); }            // the same one is in place: nothing to ask
+        fs::remove(d + own);                                                     // the power went in the worst moment
+        { auto w = open("0.3.6", copy); CHECK(w->u->takeNews(&v) && v.state == U::Kept); CHECK(backTo(*w->u) == U::Ready); CHECK(text(d + own) == v2); }
+        lay(own, v3);                                                            // another build with the same number and size
+        { auto w = open("0.3.6", own); CHECK(text(dir + "/NXDrop 0.3.6.nro") == v3); }
+    }
+    {   // faults: nothing may be lost
+        auto w = open("0.3.6", own); SAME(w->u->view().older, std::string("0.3.8"));
+        w->fs.failAfter = 1'000'000; CHECK(backTo(*w->u) == U::Failed); CHECK(text(d + own) == v3); w->fs.failAfter = ~0ull;
+        w->fs.freeSpace = 1 << 20; CHECK(backTo(*w->u) == U::Failed); CHECK(text(d + own) == v3); w->fs.freeSpace = 1ull << 40;
+        lay(std::string(U::kVersions) + "/NXDrop 0.3.8.nro", "no program"); CHECK(backTo(*w->u) == U::Failed); CHECK(text(d + own) == v3);
+        fs::remove(dir + "/NXDrop 0.3.8.nro"); CHECK(backTo(*w->u) == U::Failed); CHECK(text(d + own) == v3);
+        CHECK(!fs::exists(d + U::kPart) && !fs::exists(d + U::kOld));
+    }
+    {   // no room for a copy at the start: the update keeps the old file itself
+        fs::remove_all(d); fs::create_directories(d + "/switch/NXDrop"); lay(own, v1);
+        auto w = open("0.3.5", own); fs::remove(d + "/switch/NXDrop/NXDrop 0.3.5.copy"); w->u->look(); till(*w->u); CHECK(w->u->load()); CHECK(till(*w->u) == U::Ready); CHECK(text(d + own) == fresh && text(dir + "/NXDrop 0.3.5.nro") == v1);
+    }
+    {   // one of the two was deleted by hand: the other one doesn't stay alone in the folder, where it would look like a second NXDrop
+        fs::remove_all(d); fs::create_directories(d + "/switch/NXDrop"); lay(own, v1); open("0.3.5", own); lay(own, v2); open("0.3.6", own); SAME(names(), std::string("NXDrop 0.3.5;NXDrop 0.3.6;"));
+        fs::remove(dir + "/NXDrop 0.3.5.nro"); auto w = open("0.3.6", own); SAME(names(), std::string("(NXDrop 0.3.6);")); SAME(w->u->view().older, std::string());
+    }
+    for (const char* junk : {"", "current=9.9.9", "current=../../x\nfile=relative\nskip=zz\nday", "=\n=\n\n===", "file=/switch/other.txt\n"}) {      // notes that somebody has changed
+        fs::remove_all(d); fs::create_directories(dir); fs::create_directories(d + "/switch/NXDrop"); lay(own, v1); std::ofstream(d + U::kNotes) << junk; std::ofstream(dir + "/NXDrop x.nro") << "strange"; std::ofstream(dir + "/mine.txt") << "strange";
+        auto w = open("0.3.5", own); SAME(w->u->view().older, std::string()); CHECK(fs::exists(d + "/switch/NXDrop/NXDrop 0.3.5.copy") && fs::exists(dir + "/NXDrop x.nro") && fs::exists(dir + "/mine.txt"));
+    }
+    { fs::remove_all(d); fs::create_directories(d + "/switch/NXDrop"); auto w = open("0.3.5", "", true); CHECK(names().empty() && w->u->takeNews(&v) && v.state == U::Found && !w->u->load() && !w->u->back()); }       // not opened from the card
+    { Settings a; HostFs f(d); a.updates = false; CHECK(a.save(f) == Err::Ok); Settings b; b.load(f); CHECK(!b.updates); CHECK(Settings().updates); }
+}
+
 int main(int argc, char** argv) {
     struct T { const char* name; std::function<void()> f; };
     const T all[] = {{"texts and check sums", texts}, {"languages", tongues}, {"basics", basics}, {"sizes, USB 2", [] { sizes(512, false); }}, {"sizes, USB 3, header apart", [] { sizes(1024, true); }},
                      {"names, rename, move, delete", names}, {"protected folders", protection}, {"full card, faults, cancel, cable out", trouble}, {"nonsense from the PC", nonsense},
                      {"changes on the console", events}, {"checking copied files", checking}, {"copying on the card", copying}, {"FAT32 and large files", fat32},
                      {"installing", installing}, {"NSP, NSZ, XCI, XCZ", kinds}, {"game cards with several titles, little room", cards}, {"bad title files", badNsp}, {"NSP on the card", onCard}, {"a file over 4 GB", hugeFile},
-                     {"only the SD card is deleted from", onlyTheCard}, {"saves over the cable", savesOverUsb}, {"made files", madeFiles}, {"bad surroundings", badSurroundings}, {"chaos", chaos},
+                     {"only the SD card is deleted from", onlyTheCard}, {"saves over the cable", savesOverUsb}, {"made files", madeFiles}, {"bad surroundings", badSurroundings}, {"chaos", chaos}, {"updates", updates},
                      {"through the console's own USB code: port, sleep, cable in and out", [] { g_real = true; portItself(); }}, {"  the console slept", consoleSlept}, {"  basics", basics}, {"  sizes, USB 2", [] { sizes(512, false); }}, {"  sizes, USB 3, header apart", [] { sizes(1024, true); }},
                      {"  names", names}, {"  faults, cancel, cable out", trouble}, {"  nonsense", nonsense}, {"  changes on the console", events}, {"  installing", installing}, {"  bad title files", badNsp}, {"  a file over 4 GB", hugeFile}};
     for (const T& t : all) {

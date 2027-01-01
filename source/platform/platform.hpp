@@ -13,6 +13,7 @@ u32 gameCard();                                       // another number each tim
 std::string systemVersion();
 std::string systemLanguage();                         // "en-US", "zh-Hant"; empty if not known
 bool keyboard(const std::string& title, const std::string& start, std::string* out);
+std::string ownFile();                                // "/switch/NXDrop.nro"; empty: not opened from the SD card
 bool startProgram(const std::string& path);           // after NXDrop has closed
 void stayAwake(bool on);
 std::vector<std::vector<u8>> systemFonts();           // the first one is the normal one; may be empty

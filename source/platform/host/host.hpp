@@ -35,6 +35,12 @@ struct HostWeb : WebHost {
     std::vector<u8> page(const std::string& name) override;
     bool flightMode() override { return flight; }
     Nintendo nintendo() override { return Nintendo(state.load()); }
+    // What the internet has: address -> answer. An address that begins with "https" leads on to another one.
+    struct Answer { std::string leads, data; int status = 200; size_t breaks = ~size_t(0); bool noSize = false; };
+    std::map<std::string, Answer> internet;
+    std::mutex internetMutex;
+    std::atomic<int> asked{0}, slow{0};     // slow: milliseconds for each piece
+    bool fetch(const std::string& url, const std::function<bool(const u8*, size_t, u64)>& take, const std::atomic<bool>& stop, Fetched* out, std::string* why) override;
     bool block(std::string* why) override { if (!error.empty()) { *why = error; return false; } state = Blocked; return true; }
 };
 

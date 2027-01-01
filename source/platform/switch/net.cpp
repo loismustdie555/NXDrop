@@ -6,6 +6,7 @@
 #include "platform/switch/sdfs.hpp"
 #include <arpa/inet.h>
 #include <cstring>
+#include <curl/curl.h>
 #include <netdb.h>
 #include <sys/socket.h>
 #include <switch.h>
@@ -36,7 +37,72 @@ bool network(std::string* why) {
     if (!g_net) { logLine("bsd: %x", rc); *why = "The network can't be used"; }
     return g_net;
 }
-void networkExit() { std::lock_guard g(g_netMutex); if (g_net) socketExit(); g_net = false; }
+namespace { bool g_curl = false; }
+void networkExit() { std::lock_guard g(g_netMutex); if (g_curl) curl_global_cleanup(); g_curl = false; if (g_net) socketExit(); g_net = false; }
+
+// The console's own service does the encryption and knows whose papers to trust. Without valid ones nothing is taken.
+bool SwitchWeb::fetch(const std::string& url, const std::function<bool(const u8*, size_t, u64)>& take, const std::atomic<bool>& stop, Fetched* out, std::string* why) {
+    {
+        std::lock_guard g(g_netMutex);
+        if (!g_net) return false;
+        if (!g_curl && curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) { logLine("curl: no start"); return false; }
+        g_curl = true;
+    }
+    CURL* c = curl_easy_init();
+    if (!c) return false;
+    struct State { CURL* c; const std::function<bool(const u8*, size_t, u64)>& take; const std::atomic<bool>& stop; Fetched* out; } s{c, take, stop, out};
+    char fault[CURL_ERROR_SIZE] = "";
+    curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(c, CURLOPT_USERAGENT, "NXDrop/" NXDROP_VERSION);
+    curl_easy_setopt(c, CURLOPT_ERRORBUFFER, fault);
+    curl_easy_setopt(c, CURLOPT_PROTOCOLS, long(CURLPROTO_HTTPS));
+    curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS, long(CURLPROTO_HTTPS));
+    curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 100L);
+    curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, 20L);
+    curl_easy_setopt(c, CURLOPT_HEADERDATA, &s);
+    curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, +[](char* d, size_t a, size_t n, void* p) -> size_t {
+        std::string l(d, a * n);
+        if (lower(l.substr(0, 9)) == "location:") {
+            l.erase(0, 9);
+            while (!l.empty() && u8(l.back()) <= ' ') l.pop_back();
+            while (!l.empty() && l[0] == ' ') l.erase(0, 1);
+            static_cast<State*>(p)->out->hops.push_back(l);
+        }
+        return a * n;
+    });
+    curl_easy_setopt(c, CURLOPT_WRITEDATA, &s);
+    curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, +[](char* d, size_t a, size_t n, void* p) -> size_t {
+        State& s = *static_cast<State*>(p);
+        long status = 0;
+        curl_off_t total = -1;
+        curl_easy_getinfo(s.c, CURLINFO_RESPONSE_CODE, &status);
+        curl_easy_getinfo(s.c, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &total);
+        if (status != 200) return a * n;                                // a page that says sorry
+        return s.take(reinterpret_cast<const u8*>(d), a * n, total > 0 ? u64(total) : 0) ? a * n : 0;
+    });
+    curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(c, CURLOPT_XFERINFODATA, &s);
+    curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, +[](void* p, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return static_cast<State*>(p)->stop ? 1 : 0; });
+#ifdef NXD_EMULATOR
+    if (FILE* f = fopen("sdmc:/selftest/proxy.txt", "r")) { char b[100] = ""; if (fgets(b, sizeof b, f)) { b[strcspn(b, "\r\n")] = 0; curl_easy_setopt(c, CURLOPT_PROXY, b); } fclose(f); }
+#endif
+    const CURLcode r = curl_easy_perform(c);
+    long status = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+    out->status = int(status);
+    curl_easy_cleanup(c);
+    if (r == CURLE_OK) return true;
+    if (!stop) logLine("curl: %d %s, answer %ld", int(r), fault, status);
+    if (r == CURLE_PEER_FAILED_VERIFICATION || r == CURLE_SSL_CONNECT_ERROR || r == CURLE_SSL_CACERT_BADFILE) *why = "No safe connection to GitHub. Check the date and time in System Settings";
+    else if (r == CURLE_COULDNT_RESOLVE_HOST) *why = "This console is not connected to the internet";
+    return false;
+}
 
 // Only looks whether the console is connected. NXDrop never asks it to connect.
 u32 SwitchWeb::address() {

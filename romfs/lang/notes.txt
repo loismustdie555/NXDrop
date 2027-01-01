@@ -136,3 +136,7 @@ Writing to the SD Card failed
 The SD card didn't keep the file as it was written. It was deleted again
 The game card can't be read. Take it out and put it in again
 The game card can't be read any more ({})
+GitHub can't be reached right now. Try again later
+The download is damaged. Try again
+No safe connection to GitHub. Check the date and time in System Settings
+This console is not connected to the internet

@@ -120,6 +120,9 @@ int main(int, char**) {
                 logLine("selftest: web %d %s %s %s", int(v.state), v.address.c_str(), v.name.c_str(), v.code.c_str());
             }
 #endif
+            core.update.file = plat::ownFile();
+            logLine("this file: %s", core.update.file.c_str());
+            core.update.byItself(core.settings.updates);
             SwitchUsb usb(core.hub);
             AppletHookCookie hook;
             appletHook(&hook, onApplet, &usb);
@@ -132,7 +135,7 @@ int main(int, char**) {
                     for (SDL_Event e; SDL_PollEvent(&e);) quit |= e.type == SDL_QUIT;
                     if (quit) break;
                     screens.frame(plat::input());
-                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.saves.view().running || core.packer.working() || core.link.view().step != SaveLink::Off || core.web.view().active);
+                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.saves.view().running || core.packer.working() || core.update.view().state == Updater::Loading || core.link.view().step != SaveLink::Off || core.web.view().active);
                 }
                 next = screens.startAfter;
             }

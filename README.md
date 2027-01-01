@@ -9,7 +9,7 @@ Install title files, always with a question first. Back up and restore the saves
 <p align="center"><a href="../../releases/latest"><b>Download</b></a> · <a href="#install"><b>Install</b></a> · <a href="#use"><b>Use</b></a> · <a href="#help-wanted"><b>Help wanted</b></a> · <a href="#report-a-bug"><b>Report a bug</b></a> · <a href="#credits"><b>Credits</b></a></p>
 
 > [!CAUTION]
-> **I do not condone or support piracy in any form.**
+> **I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy.**
 >
 > **NXDrop is not for piracy. Never share games or game backups: not online, not with friends, not even once.**
 > Backups are only for games that you bought legally yourself, and only for you alone. [The rules](#your-own-games-only-never-share)
@@ -38,6 +38,7 @@ Install title files, always with a question first. Back up and restore the saves
 | **Game backups** | A private NSP or XCI backup of a game you own: from the game card in the slot, or installed. Its update and add-ons (DLC) go into the same file unless you untick them. [For you alone, never to share](#your-own-games-only-never-share) |
 | **Files** | Copy, move, rename and delete on the console itself. System folders are protected |
 | **Nintendo's servers** | One button adds them to Atmosphère's block list, and NXDrop checks that it worked |
+| **Updates** | NXDrop looks for a new version, asks, and updates itself. The version before stays on the SD card, to go back to |
 | **Languages** | 13, taken from the console by itself |
 
 ## Install
@@ -46,7 +47,15 @@ Install title files, always with a question first. Back up and restore the saves
 2. Copy it into the folder **`switch`** on the SD card.
 3. Open the Homebrew Menu and start **NXDrop**.
 
-The next time you update, NXDrop can copy its own new version: no need to take the card out again.
+### Updating, and going back
+| You want to | Do this |
+|---|---|
+| **update** | say **Update** when NXDrop asks. Or look yourself: **About > Check for Updates**. Copying a new `NXDrop.nro` over the old one works, too |
+| **go back to the version before** | **About > Go Back**. Settings, saves and backups stay as they are |
+| go back when **NXDrop doesn't open any more** | in the Homebrew Menu, open the folder **NXDrop Versions** and start the older one. It offers to take its place again |
+| not be asked | **Settings > Look for Updates: Off** |
+
+NXDrop looks once a day, and only if the console is on Wi-Fi already. It asks nobody but GitHub, sends nothing about you or the console except what every download shows (your internet address and the version of NXDrop), and replaces nothing without your yes. Versions before 0.3.7 can't do this yet: update them by hand once.
 
 ## Use
 
@@ -82,7 +91,7 @@ The next time you update, NXDrop can copy its own new version: no need to take t
 >
 > **A backup is for you alone. Never share it, with anyone, in any way, not even once.** Don't upload it, send it, sell it, trade it or give it away. If you sell or give away the game, delete its backup.
 >
-> **I do not condone or support piracy in any form.** Passing on copies of games is against the law. NXDrop is not made for it, and nobody gets help with it here. In some countries even a private backup is not allowed: knowing the law where you live is up to you.
+> **I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy.** Passing on copies of games is against the law, and NXDrop is not made for it. In some countries even a private backup is not allowed: knowing the law where you live is up to you.
 
 **Delete after installing** means the copy on the SD card. NXDrop can't delete anything on your PC.
 
@@ -96,6 +105,7 @@ NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, W
 | What | You need |
 |---|---|
 | **Saves between the Switch and an emulator,** with the small Windows program `NXDrop Saves` | a Windows PC with an emulator that has a save of the same game |
+| **Updating and going back** (new in 0.3.7; looking for updates works on the Switch Lite, the rest was only tried in an emulator) | 0.3.7 or newer, and a new version to come. Did the update work, and does **Go Back** work afterwards? |
 | **Saves from console to console** | two modified consoles |
 | **Game backups on other models and firmware** | a modified console that isn't a Switch Lite with 22.1.0, and a game you own. Does your backup install again on your console? Only tell me how it went, **never send the backup** |
 | **Translations** | to speak one of the languages well. They were written by Claude, and no native speaker has read them. [How to correct one](#languages) |
@@ -125,7 +135,9 @@ Every report helps, also a short one. You need no knowledge of programming.
 The logs hold version, console, settings and the names of copied files. They hold no saves, no games and no names of users. Nothing is ever sent by itself. Reports are public, so have a look at the files first.
 
 > [!CAUTION]
-> **Please never attach** games, title files or keys. Questions about getting games are closed without an answer.
+> **I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy.**
+>
+> Reports about pirated games and questions about getting games are closed without an answer. **Never attach** games, title files, backups or keys.
 
 ## Languages
 

@@ -92,10 +92,15 @@ void Screens::frame(const Input& in) {
         askedFor_ = 0;
     }
     if (dialogs_.empty() && !menu_ && !work.running) { wifiNews(); if (dialogs_.empty()) saveNews(); }
+    if (dialogs_.empty() && !menu_ && !work.running && !saveBusy() && !linkOn() && c_.packer.view().step == Packer::Off && !c_.installer.working()) {
+        Question other;
+        if (Updater::View v; !c_.installer.question(&other, &waiting) && c_.update.takeNews(&v)) updateNews(v);
+    }
     const bool dlg = !dialogs_.empty(), menu = menu_ && !dlg, files = work.running && !dlg && !menu;
     const bool saving = saveBusy() && !dlg && !menu && !files, linked = linkOn() && !dlg && !menu && !files && !saving;
     const bool packs = c_.packer.view().step != Packer::Off && !dlg && !menu && !files && !saving && !linked;
-    const bool busy = files || saving || linked || packs;
+    const bool updating = c_.update.view().state == Updater::Loading && !dlg && !menu && !files && !saving && !linked && !packs;
+    const bool busy = files || saving || linked || packs || updating;
     Question q = q_;
     const bool ask = !dlg && !menu && !busy && c_.installer.question(&q, &waiting);
     if (ask && q.id != q_.id) {
@@ -157,6 +162,7 @@ void Screens::frame(const Input& in) {
     if (saving) { shade(); saveBox(); }
     if (linked) { shade(); linkBox(); }
     if (packs) { shade(); packBox(); }
+    if (updating) { shade(); updateBox(); }
     if (menu) { shade(); menuBox(); }
     if (dlg) { shade(); dialogBox(); }
     g_.end();
@@ -627,6 +633,7 @@ void Screens::settingsPage(Rect r, bool active) {
         {tr("Ask About New Game Files"), onOff(s.askForNsp), tr("Asks whether to install when an NSP, NSZ, XCI or XCZ was copied to the SD Card."), [&] { s.askForNsp = !s.askForNsp; }, !s.askForNsp},
         {tr("Check Copied Files"), onOff(s.check), tr("Reads every new file again while nothing is being copied."), [&] { s.check = !s.check; }, !s.check},
         {tr("Protect System Folders"), onOff(s.protect), tr("Nintendo, atmosphere, bootloader and others can't be deleted by mistake."), [&] { s.protect = !s.protect; }, !s.protect},
+        {tr("Look for Updates"), onOff(s.updates), tr("Once a day, if the console is on Wi-Fi. Nothing is replaced without your yes."), [&] { s.updates = !s.updates; }, !s.updates},
     };
     constexpr int n = int(std::size(rows));
     if (active) {
@@ -638,13 +645,13 @@ void Screens::settingsPage(Rect r, bool active) {
     }
     int change = active && hit(plat::A) ? option_ : -1;
     for (int i = 0; i < n; i++) {
-        const Rect q{r.x, r.y + 3 + float(i) * 87, r.w, 48};
-        if (tapped({q.x, q.y, q.w, 84})) { change = option_ = i; inside_ = true; }
+        const Rect q{r.x, r.y + 3 + float(i) * 75, r.w, 44};
+        if (tapped({q.x, q.y, q.w, 73})) { change = option_ = i; inside_ = true; }
         g_.rect({q.x, q.y, q.w, 1}, l_.line);
         g_.rect({q.x, q.y + q.h, q.w, 1}, l_.line);
-        const float half = g_.fit(rows[i].value, q.x + q.w - 18, q.y + 24, 21, rows[i].off ? l_.dim : l_.accent, Align::Right, q.w * 0.45f);
-        g_.fit(rows[i].name, q.x + 18, q.y + 24, 22, l_.text, Align::Left, q.w - 60 - half);
-        g_.fit(rows[i].text, q.x + 18, q.y + 66, 17, l_.dim, Align::Left, r.w - 30);
+        const float half = g_.fit(rows[i].value, q.x + q.w - 18, q.y + 22, 21, rows[i].off ? l_.dim : l_.accent, Align::Right, q.w * 0.45f);
+        g_.fit(rows[i].name, q.x + 18, q.y + 22, 22, l_.text, Align::Left, q.w - 60 - half);
+        g_.fit(rows[i].text, q.x + 18, q.y + 59, 16, l_.dim, Align::Left, r.w - 30);
         if (active && i == option_) focusRing({q.x, q.y, q.w, q.h}, 2);
     }
     if (change >= 0) {
@@ -673,30 +680,50 @@ void Screens::languageMenu() {
     menu_ = std::move(m);
 }
 
+// The same words everywhere: backups, faults, About, the PC window.
+std::string Screens::noPiracy() { return tr("I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy."); }
+
 // How to report a fault. Three steps, one folder.
 void Screens::troubleBox() {
     Dialog d;
     d.title = tr("Something went wrong?");
     d.text = trf("1. Connect the console to the PC with the cable, or open \"{}\".\n2. Copy the folder {} from the SD card to the PC.\n3. Open {} on the PC and send it there. Say what you did just before it happened.", tr("Wi-Fi Transfer"), "switch/NXDrop/logs", "github.com/Loismustdie555/NXDrop");
     d.small = trf("The folder holds notes about NXDrop and this console, and names of copied files: no saves and no games. After an error screen of the console, also send the newest file in {}.", "atmosphere/crash_reports");
+    d.firm = noPiracy();
     d.steps = true;
     d.buttons = {{tr("OK"), [] {}}};
     dialogs_.push_back(std::move(d));
 }
 
 void Screens::aboutPage(Rect r, bool active) {
-    const Rect help{r.x + r.w - 400, r.y + 18, 400, 80};
-    g_.round(help, 8, l_.box);
-    g_.icon("circle-help", help.x + 36, help.y + 40, 32, l_.accent);
-    g_.fit(tr("Something went wrong?"), help.x + 66, help.y + 29, 21, l_.accent, Align::Left, help.w - 80);
-    g_.fit(tr("What to send, and where it is"), help.x + 66, help.y + 56, 17, l_.dim, Align::Left, help.w - 80);
+    const Updater::View up = c_.update.view();
+    const std::string news = up.state == Updater::Looking ? tr("Looking...") : up.state == Updater::Found ? trf("Version {} is here", up.version) : up.state == Updater::Ready ? trf("NXDrop {} is ready", up.back ? up.older : up.version)
+        : up.state == Updater::Newest ? tr("This is the newest version") : c_.settings.updates ? tr("Looks by itself once a day") : tr("Only when you ask");
+    const std::tuple<const char*, std::string, std::string> boxes[] = {{"download", tr("Check for Updates"), news}, {"archive-restore", tr("Go Back"), up.older.empty() ? tr("No older version yet") : trf("Version {} is kept here", up.older)}, {"circle-help", tr("Something went wrong?"), tr("What to send, and where it is")}};
+    if (active && hit(plat::Up)) aboutCur_ = std::max(0, aboutCur_ - 1);
+    if (active && hit(plat::Down)) aboutCur_ = std::min(2, aboutCur_ + 1);
+    int press = active && hit(plat::A) ? aboutCur_ : -1;
+    for (int i = 0; i < 3; i++) {
+        const Rect b{r.x + r.w - 400, r.y - 4 + float(i) * 58, 400, 52};
+        const auto& [icon, name, more] = boxes[i];
+        g_.round(b, 8, l_.box);
+        g_.icon(icon, b.x + 36, b.y + 26, 26, l_.accent);
+        g_.fit(name, b.x + 66, b.y + 17, 19, l_.accent, Align::Left, b.w - 80);
+        g_.fit(more, b.x + 66, b.y + 37, 15, i == 0 && (up.state == Updater::Found || up.state == Updater::Ready) ? l_.good : l_.dim, Align::Left, b.w - 80);
+        if (active && i == aboutCur_) focusRing(b);
+        if (tapped(b)) { press = aboutCur_ = i; inside_ = true; }
+    }
     if (active) {
-        focusRing(help);
         hint("A", tr("OK"), plat::A);
         hint("B", tr("Back"), plat::B);
         if (hit(plat::B) || hit(plat::Left)) inside_ = false;
     }
-    if ((active && hit(plat::A)) || tapped(help)) { inside_ = true; troubleBox(); }
+    if (press == 2) troubleBox();
+    else if (press == 1) askOlder();
+    else if (press == 0) {
+        if (up.state == Updater::Found || up.state == Updater::Ready) updateNews(up);
+        else c_.update.look();
+    }
     g_.picture("appicon", {r.x, r.y + 6, 104, 104});
     g_.text("NXDrop", r.x + 132, r.y + 40, 34, l_.text);
     g_.fit(trf("Version {}", NXDROP_VERSION), r.x + 132, r.y + 80, 21, l_.dim, Align::Left, 210);
@@ -704,19 +731,20 @@ void Screens::aboutPage(Rect r, bool active) {
         {tr("Made by"), tr("Loismustdie555, built with Claude")},
         {tr("USB part learned from"), trf("{} by {}", "Atmosphere haze", "liamwhite") + ", sys-haze"},
         {tr("In the spirit of"), trf("{} by {}", "3dsDL", "ankushKun")},
-        {tr("Built with"), "devkitPro, libnx, SDL2, FreeType, zlib, Zstandard, Nayuki QR"},
+        {tr("Built with"), "devkitPro, libnx, SDL2, FreeType, curl, zlib, Zstandard, Nayuki QR"},
         {tr("Icons and spare font"), "Lucide, Inter"},
         {tr("Licence"), tr("GNU GPL version 2. The source comes with every version")},
         {tr("This console"), trf("System version {}", plat::systemVersion())},
     };
-    float y = r.y + 134;
+    float y = r.y + 178;
     for (const auto& [a, b] : rows) {
         g_.rect({r.x, y, r.w, 1}, l_.line);
-        g_.fit(a, r.x + 4, y + 27, 19, l_.dim, Align::Left, 222);
-        g_.fit(b, r.x + r.w - 4, y + 27, 19, l_.text, Align::Right, r.w - 230);
-        y += 54;
+        g_.fit(a, r.x + 4, y + 20, 18, l_.dim, Align::Left, 222);
+        g_.fit(b, r.x + r.w - 4, y + 20, 18, l_.text, Align::Right, r.w - 230);
+        y += 40;
     }
     g_.rect({r.x, y, r.w, 1}, l_.line);
+    g_.paragraph(noPiracy(), r.x + 4, y + 10, r.w - 8, 17, 23, l_.text, Align::Left, 3);
 }
 
 // ---- boxes on top ----
@@ -745,12 +773,15 @@ void Screens::dialogBox() {
     const float gap = d.steps ? 10 : 0;
     const int lines = g_.paragraph(d.text, 0, 0, inner, 22, 34, l_.text, side, 12, false);
     const int less = d.small.empty() ? 0 : g_.paragraph(d.small, 0, 0, inner, 18, 27, l_.dim, side, 9, false);
-    const Rect box{(W - w) / 2, 0, w, 128 + 34 * float(lines) + (less ? 16 + gap + 27 * float(less) : 0) + 72};
+    const int firm = d.firm.empty() ? 0 : g_.paragraph(d.firm, 0, 0, inner, 20, 29, l_.accent, side, 6, false);
+    const float first = 34 * float(lines), middle = firm ? 14 + 29 * float(firm) : 0;
+    const Rect box{(W - w) / 2, 0, w, 128 + first + middle + (less ? 16 + gap + 27 * float(less) : 0) + 72};
     const Rect b{box.x, (H - box.h) / 2, box.w, box.h};
     g_.round(b, 10, l_.box);
     g_.fit(d.title, b.x + b.w / 2, b.y + 54, 26, l_.text, Align::Center, w - 60);
     g_.paragraph(d.text, b.x + 55, b.y + 88, inner, 22, 34, l_.text, side, 12);
-    if (less) g_.paragraph(d.small, b.x + 55, b.y + 88 + 34 * float(lines) + 16, inner, 18, 27, l_.dim, side, 9);
+    if (firm) g_.paragraph(d.firm, b.x + 55, b.y + 88 + first + 14, inner, 20, 29, l_.accent, side, 6);
+    if (less) g_.paragraph(d.small, b.x + 55, b.y + 88 + first + middle + 16, inner, 18, 27, l_.dim, side, 9);
     if (hit(plat::Left)) d.focus = std::max(0, d.focus - 1);
     if (hit(plat::Right)) d.focus = std::min(int(d.buttons.size()) - 1, d.focus + 1);
     int i = buttonRow(b, d.buttons, d.focus, true);
@@ -810,6 +841,64 @@ void Screens::workBox() {
     std::vector<Button> cancel(1);
     cancel[0].text = tr("Cancel");
     if (buttonRow(b, cancel, 0, true) >= 0 || hit(plat::B)) c_.jobs->cancel();
+}
+
+// A newer NXDrop, or what became of the search for one.
+void Screens::updateNews(const Updater::View& v) {
+    const std::string own = plat::ownFile(), page = "github.com/Loismustdie555/NXDrop";
+    if (v.state == Updater::Newest) return message(tr("NXDrop is up to date"), trf("Version {} is the newest one.", NXDROP_VERSION));
+    if (v.state == Updater::Failed) return v.loading ? message(v.back ? tr("That didn't work") : tr("The update didn't work"), trText(v.why) + "\n" + tr("This NXDrop is unchanged.")) : message(tr("That didn't work"), trText(v.why));
+    Dialog d;
+    d.since = t_;
+    d.focus = 1;
+    if (v.state == Updater::Found) {
+        d.title = trf("NXDrop {} is here", v.version);
+        d.text = trf("This is version {}. Update now?\nYour settings, saves and backups stay as they are.", NXDROP_VERSION);
+        d.small = trf("What is new: {}", page);
+        d.buttons = {{tr("Later"), [] {}}, {tr("Update"), [this, own, page] {
+            if (own.empty() || !c_.update.load()) message(tr("The update didn't work"), trf("This NXDrop can't replace itself. Get the new one from {} and copy it over the old one.", page));
+        }}};
+    } else if (v.state == Updater::Ready) {
+        c_.changed(parentPath(own));
+        d.title = trf("NXDrop {} is ready", v.back ? v.older : v.version);
+        d.text = tr("It starts as soon as NXDrop is opened again.");
+        d.buttons = {{tr("Later"), [] {}}, {tr("Restart NXDrop"), [this, own] { startAfter = c_.update.home(); tryClose(); }}};
+    } else if (v.state == Updater::Kept) {
+        d.title = trf("This is the kept NXDrop {}", NXDROP_VERSION);
+        d.text = tr("Use it again from now on? It takes the place of the one in the Homebrew Menu.\nYour settings, saves and backups stay as they are.");
+        d.buttons = {{tr("Not Now"), [] {}}, {tr("Use This One"), [this] { c_.update.back(); }}};
+    } else return;
+    dialogs_.push_back(std::move(d));
+}
+
+// The version before this one, in case something is wrong with the new one.
+void Screens::askOlder() {
+    const Updater::View v = c_.update.view();
+    if (v.older.empty()) return message(tr("No older version yet"), tr("NXDrop keeps a copy of every version you open, and of the one before it. After the next update you can go back from here."));
+    Dialog d;
+    d.title = trf("Go back to NXDrop {}?", v.older);
+    d.text = trf("Version {} stays on the SD card, so that you can change your mind.\nYour settings, saves and backups stay as they are.", NXDROP_VERSION);
+    d.small = trf("If NXDrop ever doesn't open: in the Homebrew Menu, open the folder {}.", "NXDrop Versions");
+    d.buttons = {{tr("Cancel"), [] {}}, {tr("Go Back"), [this] { if (!c_.update.back()) message(tr("That didn't work"), tr("Please wait until it is done.")); }}};
+    dialogs_.push_back(std::move(d));
+}
+
+void Screens::updateBox() {
+    const Updater::View v = c_.update.view();
+    const float w = 700;
+    const Rect b{(W - w) / 2, 220, w, 280};
+    g_.round(b, 10, l_.box);
+    g_.fit(v.back ? tr("Going back...") : tr("Updating NXDrop..."), b.x + w / 2, b.y + 48, 26, l_.text, Align::Center, w - 60);
+    g_.fit(trf("Version {}", v.back ? v.older : v.version), b.x + w / 2, b.y + 92, 20, l_.dim, Align::Center, w - 90);
+    const Rect bar{b.x + 50, b.y + 126, w - 100, 10};
+    g_.round(bar, 5, l_.bar);
+    if (v.total) {
+        g_.round({bar.x, bar.y, std::max(10.f, bar.w * std::min(1.f, float(double(v.done) / double(v.total)))), bar.h}, 5, l_.accent);
+        g_.fit(trf("{} of {}", sizeText(v.done), sizeText(v.total)), b.x + w / 2, b.y + 162, 18, l_.dim, Align::Center);
+    }
+    std::vector<Button> cancel(1);
+    cancel[0].text = tr("Cancel");
+    if (buttonRow(b, cancel, 0, true) >= 0 || hit(plat::B)) c_.update.cancel();
 }
 
 void Screens::questionBox(size_t more) {

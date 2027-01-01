@@ -27,6 +27,8 @@ u32 gameCard() { return g_gameCard; }
 bool docked() { return false; }
 std::string systemVersion() { return "22.1.0"; }
 bool keyboard(const std::string&, const std::string&, std::string* o) { *o = g_typed; return true; }
+static std::string g_own = "/switch/NXDrop.nro";
+std::string ownFile() { return g_own; }
 bool startProgram(const std::string&) { return true; }
 void stayAwake(bool) {}
 static std::vector<u8> file(const std::string& p) { std::ifstream f(p, std::ios::binary); return {std::istreambuf_iterator<char>(f), {}}; }
@@ -303,7 +305,70 @@ int main(int argc, char** argv) {
     s.shot("settings");
     s.side(6);
     s.shot("about");
-    s.press(A); s.press(A); s.wait(0.2);
+    s.press(A);
+    s.shot("about-updates");
+    {
+        auto till = [&](Updater::State x) { for (int i = 0; i < 500 && s.core.update.view().state != x; i++) s.wait(0.01); if (s.core.update.view().state != x) { std::cout << "  update: waited for " << int(x) << "\n"; s.faults++; } };
+        const std::string page = Updater::kPage;
+        s.core.update.file = g_own;
+        fs::create_directories(s.dir + "/switch/NXDrop"); std::ofstream(s.dir + "/switch/NXDrop.nro") << "old";
+        s.press(A); till(Updater::Failed); s.wait(0.1);
+        s.shot("update-no-github");
+        s.press(A);
+        std::string nro(3000000, 'n'); nro.replace(16, 4, "NRO0"); nro.replace(24, 4, std::string("\0\1\0\0", 4));
+        Sha256 h; h.update(nro.data(), nro.size()); u8 sum[32]; h.finish(sum); std::string list; char two[3]; for (u8 x : sum) { snprintf(two, 3, "%02x", x); list += two; }
+        auto online = [&](const std::string& v) {
+            std::lock_guard g(s.web.internetMutex);
+            s.web.internet[page + "latest/download/SHA256SUMS.txt"] = {page + "download/v" + v + "/SHA256SUMS.txt", ""};
+            s.web.internet[page + "download/v" + v + "/SHA256SUMS.txt"] = {"", list + "  NXDrop.nro\n"};
+            s.web.internet[page + "download/v" + v + "/NXDrop.nro"] = {"", nro};
+        };
+        online(NXDROP_VERSION);
+        s.press(A); till(Updater::Newest); s.wait(0.1);
+        s.shot("update-newest");
+        s.press(A);
+        online("9.0.1");
+        s.press(A); till(Updater::Found); s.wait(0.7);
+        s.shot("update-here");
+        s.press(B);
+        s.shot("about-update-here");
+        s.press(A); s.wait(0.7);
+        s.web.slow = 15;
+        s.press(A); s.wait(0.8);
+        s.shot("updating");
+        s.press(B); till(Updater::Found);
+        if (fs::file_size(s.dir + "/switch/NXDrop.nro") != 3) { std::cout << "  called off, but the old NXDrop is gone\n"; s.faults++; }
+        s.web.slow = 0;
+        s.press(A); s.wait(0.7); s.press(A); till(Updater::Ready); s.wait(0.7);
+        s.shot("update-ready");
+        if (fs::file_size(s.dir + "/switch/NXDrop.nro") != nro.size()) { std::cout << "  the new NXDrop isn't there\n"; s.faults++; }
+        s.press(A);
+        if (!s.scr.closing() || s.scr.startAfter != "/switch/NXDrop.nro") { std::cout << "  no restart\n"; s.faults++; }
+        s.scr.reopen(); s.scr.startAfter.clear();
+    }
+    s.press(Down); s.press(A);
+    s.shot("no-older-version");
+    s.press(A);
+    {
+        const std::string d = s.dir + Updater::kVersions;
+        auto idle = [&] { for (int i = 0; i < 300; i++) { s.wait(0.01); const auto x = s.core.update.view().state; if (x != Updater::Loading && x != Updater::Looking) break; } s.wait(0.7); };
+        fs::create_directories(d); fs::copy_file(s.dir + "/switch/NXDrop.nro", d + "/NXDrop 0.0.9.nro");
+        s.core.update.byItself(false); s.wait(0.5);
+        if (!fs::exists(d + "/NXDrop " NXDROP_VERSION ".nro") || s.core.update.view().older != "0.0.9") { std::cout << "  no copy was kept\n"; s.faults++; }
+        s.shot("about-older");
+        s.press(A);
+        s.shot("go-back");
+        s.press(Right); s.press(A); idle();
+        s.shot("go-back-ready");
+        s.press(B);
+        g_own = "/switch/NXDrop Versions/NXDrop 0.0.9.nro"; s.core.update.file = g_own;
+        std::ofstream(s.dir + Updater::kNotes) << "current=9.0.1\nfile=/switch/NXDrop.nro\n";
+        s.core.update.byItself(false); idle();
+        s.shot("kept-copy-opened");
+        s.press(B); g_own = "/switch/NXDrop.nro"; s.core.update.file = g_own;
+    }
+    s.press(Down);
+    s.press(A); s.wait(0.2);
     s.shot("something-went-wrong");
     s.press(A); s.press(B);
     s.side(4);

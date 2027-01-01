@@ -30,7 +30,7 @@ Everything sent is compared with a check sum. The connection itself is not encry
 
 **The same game on both?** The console's service for local wireless (`ldn`) keeps games apart: it asks the system which game the caller belongs to and lets only equal ones meet. NXDrop runs inside whatever game was held with R, so two consoles with different games could not meet. A caller that is no game gets the number 0, and two zeros may meet. NXDrop therefore opens the service in the name of a system module, which Atmosphere's kernel allows. After creating its network it reads back which number it got. If it is not 0, or if joining fails for this reason, both screens say plainly that both consoles must be started with the same game. Opening both through the Album always works.
 
-**Emulators on a PC.** `pc/` holds "NXDrop Saves", a small window for Windows: on the left the saves on the connected Switch, on the right those of Ryujinx or of yuzu and its relatives (Eden, Citron, Sudachi, Suyu, Torzu), between them two arrows. It makes a backup before it replaces anything and refuses while the emulator is open. For Ryujinx the game must have saved once there: only Ryujinx may write its own list of saves. Without this window it works too: copy the ZIP file from "Game Saves" and unpack it into the emulator's save folder; a zipped save folder can be dropped on "Game Saves".
+**Emulators on a PC.** `pc/` holds "NXDrop Saves", a small window for Windows: on the left the saves on the connected Switch, on the right those of an emulator that is already on the PC, between them two arrows. NXDrop contains no emulator and doesn't say where to get one; it only touches saves. It makes a backup before it replaces anything and refuses while the emulator is open. Some emulators keep a list of their saves that only they may write: there the game must have saved once before. Without this window it works too: copy the ZIP file from "Game Saves" and unpack it into the emulator's save folder; a zipped save folder can be dropped on "Game Saves".
 
 ## Files over Wi-Fi
 1. Open the page Wi-Fi Transfer. It starts by itself as soon as the console is on a Wi-Fi.
@@ -44,9 +44,19 @@ Everything sent is compared with a check sum. The connection itself is not encry
 | Files from the card | are offered for download; only pictures and videos are shown, in a closed-off frame |
 | Not encrypted | inside a home network, as with 3dsDL or FTP. Don't use it in a hotel or café |
 
-NXDrop never connects the console to a Wi-Fi and contacts nothing on the internet.
+NXDrop never connects the console to a Wi-Fi. On the internet it contacts only GitHub, to look for a new version ([Updates](#updates)).
 
 **Nintendo's servers.** The page shows whether they are blocked. NXDrop finds out by asking the console's own name service for twelve of Nintendo's names; that works in flight mode, too. "Block" adds the list of the NH Switch Guide to `atmosphere/hosts/sysmmc.txt` or `emummc.txt` (an existing file is kept as `.before-nxdrop`), has Atmosphere read it again, and checks. From firmware 23 on Atmosphere must be 1.12.1 or newer, otherwise newer system programs get around the list; NXDrop says so.
+
+## Updates
+| Step | What happens |
+|---|---|
+| Looking | Once a day at the start, if "Look for Updates" is on and the console is on Wi-Fi, or with the button under "About". NXDrop reads `releases/latest/download/SHA256SUMS.txt` from its page at GitHub: the address GitHub leads it to holds the number of the newest version, the file its check sum |
+| Who is on the other side? | The connection is encrypted by the console's own service, which checks GitHub's certificate. Without a valid one nothing is taken (a wrong date on the console is the usual reason). Only encrypted addresses are followed |
+| Downloading | into `switch/NXDrop/update.part`. Size, SHA-256 check sum and kind of file must fit; then it is read from the card once more |
+| The exchange | Only then does the new file take the place of the old one, which takes a moment. Cut off, cancelled, card full, wrong file: the old NXDrop stays where it is |
+| Keeping the old one | Every version that is opened makes a copy of itself, no matter how it came onto the card. As soon as there are two, both lie in `switch/NXDrop Versions`, where the Homebrew Menu shows them as a folder (a single one would look like a second NXDrop there, so it waits in `switch/NXDrop`). Older ones than these two are removed. Nothing else in the folder is touched |
+| Going back | "Go Back" under "About" puts the kept copy in place. A copy that is opened from the folder itself asks whether it shall be used again. After going back NXDrop doesn't ask by itself about the version that was left, only about newer ones |
 
 ## The four kinds of file
 | File | What it is | What NXDrop does |
@@ -59,13 +69,13 @@ What is inside counts, not the file's ending. The changed mark means that the ti
 ## Game backups
 **Only from games you own, only for yourself, never to share.** [The rules](../README.md#your-own-games-only-never-share) are shown before the first backup, and nothing starts without a yes.
 
-The page "Back Up Games" goes the other way: it copies the parts of a title as they lie on the console or on the game card in the slot, still encrypted, into one NSP or XCI file. NXDrop never decrypts a game.
+The page "Back Up Games" goes the other way: it copies the parts of a title as they lie on the console or on the game card in the slot, still encrypted, into one NSP or XCI file. What is in the game is never decrypted. NXDrop reads only the label at the start of each part, which says what the part is and which title it belongs to. The console makes the key for that label by itself; NXDrop never shows it and never saves it.
 | Question | Answer |
 |---|---|
 | What is in it? | the game, its newest update and its add-ons, each with its description. Everything is ticked from the start |
 | From a game card | the console's own list shows what is on the card in the slot, and NXDrop copies those parts unchanged. An update and add-ons that are installed go into the same file. The card's own certificate and Nintendo's system update on it are left out, so the file is not an image of the whole card |
 | Licences | a ticket that is the same on every console goes into the file. A ticket for one console only doesn't: the system doesn't hand it out since version 5.0.0, and NXDrop doesn't go around that. Such titles are left out, with the reason on the screen |
-| NSP or XCI? | both hold the same parts. The head of an XCI has no signature by Nintendo, so it is for installers and emulators |
+| NSP or XCI? | both hold the same parts. The head of an XCI is made by NXDrop and has no signature by Nintendo: the file is there to be installed again, and no game card can be made from it |
 | Why only XCI for some? | the parts on a game card have the mark "game card". As an NSP the system would refuse them. If the game was installed from a card file, each part got the mark "download" then; NXDrop sets it back, and the part is byte for byte the original again |
 | Is the file good? | while it is written, the check sum of every part is compared with the part's name, which is made from it. Afterwards the file is read once more and compared, if "Check Copied Files" is on |
 | A title was changed on the console | its check sum no longer fits, and NXDrop says so instead of making a file that nobody can install |

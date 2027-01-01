@@ -2,11 +2,11 @@ name: "Report a bug"
 description: "Something doesn't work, crashes or looks wrong"
 labels: ["bug"]
 body:
-  - {"type": "markdown", "attributes": {"value": "Thank you for helping! Where the files are: see \"Report a bug\" on the front page.\n\n**Please attach no games, no title files and no keys.** Reports are public."}}
-  - {"type": "dropdown", "id": "part", "attributes": {"label": "Where?", "options": ["USB", "Wi-Fi and the page in the browser", "Installing", "Game saves on the console", "Files page", "NXDrop Saves on the PC", "Something else"]}, "validations": {"required": true}}
+  - {"type": "markdown", "attributes": {"value": "**I do not condone or support piracy in any form. I will not help with any errors or issues that occur due to piracy.** Such reports are closed without an answer.\n\nThank you for helping! Where the files are: see \"Report a bug\" on the front page.\n\n**Please attach no games, no title files and no keys.** Reports are public."}}
+  - {"type": "dropdown", "id": "part", "attributes": {"label": "Where?", "options": ["USB", "Wi-Fi and the page in the browser", "Installing", "Game saves on the console", "Back Up Games", "Updating and going back", "Files page", "NXDrop Saves on the PC", "Something else"]}, "validations": {"required": true}}
   - {"type": "textarea", "id": "what", "attributes": {"label": "What happened?", "description": "What did you do, what did you expect, what did you see instead?"}, "validations": {"required": true}}
   - {"type": "input", "id": "version", "attributes": {"label": "Version of NXDrop", "description": "On the page \"About\", or in the first line of the log"}, "validations": {"required": true}}
   - {"type": "input", "id": "console", "attributes": {"label": "Your console", "description": "Model, firmware and Atmosphère version, for example: Switch Lite, 22.1.0, 1.11.1. The log has it, too"}, "validations": {"required": true}}
   - {"type": "dropdown", "id": "again", "attributes": {"label": "Does it happen again?", "options": ["Every time", "Sometimes", "Only once", "Not tried"]}, "validations": {"required": true}}
   - {"type": "textarea", "id": "files", "attributes": {"label": "Files", "description": "Drag them in here: the files from \"switch/NXDrop/logs\" on the SD card. After an error screen also the newest file in \"atmosphere/crash_reports\""}, "validations": {"required": false}}
-  - {"type": "checkboxes", "id": "clean", "attributes": {"label": "Before you send it", "options": [{"label": "My files hold no games, no title files and no keys", "required": true}]}}
+  - {"type": "checkboxes", "id": "clean", "attributes": {"label": "Before you send it", "options": [{"label": "No pirated games or files are involved", "required": true}, {"label": "My files hold no games, no title files and no keys", "required": true}]}}
