@@ -1,0 +1,134 @@
+<p align="center"><img src="media/banner.png" alt="NXDrop: files, games and saves for the Nintendo Switch" width="100%"></p>
+
+<p align="center">
+Copy files between your PC and your Nintendo Switch, over a USB cable or over Wi-Fi.<br>
+Install title files, always with a question first. Back up and restore the saves of any game.<br>
+<b>No more taking the SD card out.</b>
+</p>
+
+<p align="center"><a href="../../releases/latest"><b>Download</b></a> · <a href="#install"><b>Install</b></a> · <a href="#use"><b>Use</b></a> · <a href="#help-wanted"><b>Help wanted</b></a> · <a href="#report-a-bug"><b>Report a bug</b></a> · <a href="#credits"><b>Credits</b></a></p>
+
+> [!IMPORTANT]
+> NXDrop is homebrew: it needs a Nintendo Switch that already runs [Atmosphère](https://github.com/Atmosphere-NX/Atmosphere). It contains no games and no firmware, and there is no help here with getting any. Install only what you made yourself or what comes from your own legally acquired copies.
+>
+> This is a free, unofficial fan project. It is not affiliated with, endorsed or sponsored by Nintendo.
+
+| <img src="media/usb.png" alt="USB Transfer: the console, the cable and the PC"> | <img src="media/wifi.png" alt="Wi-Fi Transfer: an address for the browser"> | <img src="media/browser.png" alt="The page in the browser with the files on the SD card"> |
+|:---:|:---:|:---:|
+| **USB** | **Wi-Fi** | **In the browser** |
+| <img src="media/install.png" alt="The question before a title is installed"> | <img src="media/saves.png" alt="Game Saves: the list of saves with Back Up All"> | <img src="media/files.png" alt="Files: copy, move, rename and delete on the console"> |
+| **Asks before installing** | **Saves** | **Files, in the dark theme** |
+
+## What it does
+
+| Part | What you get |
+|---|---|
+| **USB** | The console appears in Windows File Explorer like a phone. Nothing to install on the PC |
+| **Wi-Fi** | Open the address from the screen in any browser, on a PC or a phone. Folders download as a ZIP. Back and Forward work |
+| **Installing** | NSP, NSZ, XCI and XCZ. Checked while they arrive, and nothing is installed without your yes. Nothing starts by itself afterwards |
+| **Saves** | Back up one or all, restore, and swap them with a second console or an emulator. Before a save is replaced, the old one is backed up |
+| **Files** | Copy, move, rename and delete on the console itself. System folders are protected |
+| **Nintendo's servers** | One button adds them to Atmosphère's block list, and NXDrop checks that it worked |
+| **Languages** | 13, taken from the console by itself |
+
+## Install
+
+1. Download **`NXDrop.nro`** from [Releases](../../releases/latest).
+2. Copy it into the folder **`switch`** on the SD card.
+3. Open the Homebrew Menu and start **NXDrop**.
+
+The next time you update, NXDrop can copy its own new version: no need to take the card out again.
+
+## Use
+
+**With the cable**
+1. Open NXDrop and connect the console to the PC. Some cables can only charge.
+2. In File Explorer, open **Nintendo Switch**. There are three drives:
+
+| Drive | What it is for |
+|---|---|
+| **SD Card** | all your files |
+| **Install Games** | drop a title file here: it goes straight into the console, and the console asks first |
+| **Game Saves** | every save as a ZIP file. Drop one here, and the console asks who gets it |
+
+**Over Wi-Fi**
+1. Open the page **Wi-Fi Transfer** on the console.
+2. Open the address you see there in a browser on the same Wi-Fi, or scan the code with a phone.
+3. Say **Allow** on the console. Both show the same number.
+
+**Delete after installing** means the copy on the SD card. NXDrop can't delete anything on your PC.
+
+> [!WARNING]
+> **Going online with a modified console can get it banned by Nintendo.** Before you connect it to Wi-Fi: turn on flight mode, open **Wi-Fi Transfer > Nintendo's Servers** and choose **Block**. The block works only while Atmosphère is running, so never start the console without it while it knows your Wi-Fi. No one can promise that a ban will never happen.
+
+## Help wanted
+
+NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing and restoring saves work there. **Three things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
+
+| What | You need |
+|---|---|
+| **Saves between the Switch and an emulator,** with the small Windows program `NXDrop Saves` | a Windows PC with an emulator that has a save of the same game |
+| **Saves from console to console** | two modified consoles |
+| **Translations** | to speak one of the languages well. They were written by Claude, and no native speaker has read them. [How to correct one](#languages) |
+
+Please start with a save that doesn't matter to you. Other models and firmware versions are welcome, too.
+
+### NXDrop Saves for Windows (not tested on a real PC yet)
+1. Download **`NXDrop-Saves-for-Windows.zip`** from [Releases](../../releases/latest) and unpack it.
+2. Open NXDrop on the Switch and connect the cable. Close the emulator.
+3. Start `NXDrop Saves.exe`. On the left are the saves of the Switch, on the right those of the emulator. Tick one and click the arrow.
+
+Windows may warn you, because the program isn't signed: **More info > Run anyway**. If you would rather not, you can build it yourself with a double click on [`pc/build.cmd`](pc/build.cmd), with nothing to install. Every save that is replaced is backed up first (**Show Backups**).
+
+## Report a bug
+
+Every report helps, also a short one. You need no knowledge of programming.
+
+1. Connect the console to the PC with the cable, or open **Wi-Fi Transfer**.
+2. Copy the folder **`switch/NXDrop/logs`** from the SD card to the PC.
+3. [Open a bug report](../../issues/new?template=bug.yml), answer the questions and drag the files into it.
+
+| When | Also send |
+|---|---|
+| after an error screen of the console | the newest file in `atmosphere/crash_reports` |
+| a fault in `NXDrop Saves` on the PC | its button **Something went wrong?** opens the folder |
+
+The logs hold version, console, settings and the names of copied files. They hold no saves, no games and no names of users. Nothing is ever sent by itself. Reports are public, so have a look at the files first.
+
+> [!CAUTION]
+> **Please never attach** games, title files or keys. Questions about getting games are closed without an answer.
+
+## Languages
+
+English, German, Spanish, French, Italian, Dutch, Portuguese (Portugal and Brazil), Russian, Japanese, Korean, Chinese (simplified and traditional). NXDrop takes the language of the console; **Settings > Language** chooses another one.
+
+**Something sounds wrong?** [Tell me here](../../issues/new?template=translation.yml), or correct it yourself:
+1. Open the file in [`romfs/lang`](romfs/lang), for example `de.json`. On the left is the English text, on the right the translation. Change only the right side.
+2. `{}` or `{1}` stands for a name or a number and must stay. `a|b` are the forms for one and for several.
+
+## Building
+
+[docs/BUILDING.md](docs/BUILDING.md) tells how to build and test it, [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) how it works inside.
+
+## Credits
+
+Made by **[Loismustdie555](https://github.com/Loismustdie555)** (LMD555) with [Claude](https://claude.com) (Anthropic).
+
+**NXDrop would not exist without the people below.** Every name is a link: have a look at what else they make, and give their projects a star.
+
+| Who | What NXDrop owes them |
+|---|---|
+| [ankushKun](https://github.com/ankushKun), [3dsDL](https://github.com/ankushKun/3dsDL) | the model for how it should feel. If you have a 3DS, try it: it is the easiest way to the files on its SD card |
+| [Atmosphère-NX](https://github.com/Atmosphere-NX/Atmosphere) and liamwhite, [ppkantorski](https://github.com/ppkantorski/sys-haze), masagrator | how a Switch talks to Windows over USB |
+| [J-D-K, JKSV](https://github.com/J-D-K/JKSV) and [BernardoGiordano, Checkpoint](https://github.com/BernardoGiordano/Checkpoint) | how saves work |
+| [NH Discord Server, Switch Guide](https://github.com/nh-server/switch-guide) and [90DNS](https://gitlab.com/a/90dns) | which servers to block |
+| [nicoboss and blawar, nsz](https://github.com/nicoboss/nsz) | the formats NSZ and XCZ |
+| [switchbrew](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | everything that homebrew on the Switch stands on |
+
+All the others, and what exactly comes from whom: **[CREDITS.md](CREDITS.md)**.
+
+## Licence
+
+[GNU GPL version 2](LICENSE). Parts by others: [THIRD-PARTY.md](THIRD-PARTY.md), their licences: [THIRD-PARTY-LICENCES.txt](THIRD-PARTY-LICENCES.txt).
+
+Nothing here is for sale, and nothing ever will be. NXDrop comes without any warranty: make backups of what matters to you. All names and trademarks belong to their owners.

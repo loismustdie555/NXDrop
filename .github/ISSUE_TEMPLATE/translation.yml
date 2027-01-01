@@ -1,0 +1,7 @@
+name: "Correct a translation"
+description: "A text is wrong, sounds odd or doesn't fit"
+labels: ["translation"]
+body:
+  - {"type": "dropdown", "id": "lang", "attributes": {"label": "Language", "options": ["Deutsch", "Español", "Français", "Italiano", "Nederlands", "Português (Portugal)", "Português (Brasil)", "Русский", "日本語", "한국어", "简体中文", "繁體中文", "English"]}, "validations": {"required": true}}
+  - {"type": "textarea", "id": "now", "attributes": {"label": "How is it now?", "description": "The text, or a picture of the screen"}, "validations": {"required": true}}
+  - {"type": "textarea", "id": "better", "attributes": {"label": "How should it be?", "description": ""}, "validations": {"required": true}}

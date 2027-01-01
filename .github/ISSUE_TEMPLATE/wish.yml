@@ -1,0 +1,5 @@
+name: "Wish"
+description: "Something NXDrop should be able to do"
+labels: ["wish"]
+body:
+  - {"type": "textarea", "id": "what", "attributes": {"label": "What would you like?", "description": "And when would you use it?"}, "validations": {"required": true}}

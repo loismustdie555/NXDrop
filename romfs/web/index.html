@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NXDrop</title>
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<style>
+:root{color-scheme:light dark;--back:#ebebeb;--side:#f0f0f0;--field:#fbfbfb;--ink:#2d2d2d;--dim:#6b6b6b;--line:#cdcdcd;--accent:#3250f0;--on:#fff;--good:#1e9650;--bad:#d22d28;--warn:#96590a;--ring:#0db6d5;--bar:#d6d6d6;--box:#f7f7f7}
+@media(prefers-color-scheme:dark){:root{--back:#2d2d2d;--side:#323232;--field:#3d3d3d;--ink:#fff;--dim:#b4b4b4;--line:#4d4d4d;--accent:#00ffcc;--on:#141414;--good:#5ddc82;--bad:#ff7a70;--warn:#ffc44d;--ring:#89f1f2;--bar:#555;--box:#464646}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.4 system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--back);color:var(--ink);display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ring);outline-offset:2px;border-radius:5px}
+button:disabled{opacity:.45;cursor:default}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;align-items:center;gap:14px;margin:0 22px;padding:14px 8px;border-bottom:1px solid var(--ink)}
+header img{width:36px;height:36px;border-radius:8px}
+header b{font-size:21px;font-weight:500}
+header span{margin-left:auto;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#waits{display:none;margin:14px 22px 0;padding:12px 16px;border-radius:6px;background:var(--field);border-left:5px solid var(--warn);align-items:center;gap:12px}
+main{flex:1;display:flex;min-height:0}
+nav{width:auto;min-width:250px;padding:22px 14px;background:var(--side);display:flex;flex-direction:column;gap:4px;flex:none}
+nav button{display:flex;align-items:center;gap:12px;padding:14px 12px;border-left:4px solid transparent;font-size:17px;white-space:nowrap}
+nav button.on{color:var(--accent);border-left-color:var(--accent)}
+nav small{margin-top:auto;color:var(--dim);padding:0 12px}
+section{flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 26px 0}
+#tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-height:46px}
+#crumbs{flex:1;min-width:140px;display:flex;flex-wrap:wrap;align-items:center;font-size:17px}
+#crumbs button{padding:6px 6px;border-radius:5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crumbs button:hover,.row:hover{background:var(--field)}
+#crumbs i{color:var(--dim);font-style:normal}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:5px;background:var(--field);border:1px solid var(--line);white-space:nowrap}
+.b.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.b.bad{color:var(--bad)}
+#list{flex:1;overflow:auto;margin-top:10px;border-top:1px solid var(--line);padding-bottom:16px}
+.row{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:0 6px;min-height:54px}
+.row.sel{background:var(--field)}
+.row input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex:none}
+.row .n{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0}
+.row .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n svg{color:var(--accent)}
+.row .i{color:var(--dim);font-size:14px;white-space:nowrap;text-align:right;min-width:86px}
+.row .m{padding:10px;border-radius:5px;color:var(--dim)}
+.none{padding:54px 20px;text-align:center;color:var(--dim)}
+.drop{margin:18px 0;padding:42px 22px;border:2px dashed var(--line);border-radius:8px;text-align:center;background:var(--field)}
+.drop svg{width:46px;height:46px;color:var(--accent)}
+.drop.small{padding:22px}.drop.small svg{width:34px;height:34px}.drop h2{font-size:21px;font-weight:500;margin:10px 0 4px}
+.drop p{margin:0 0 16px;color:var(--dim)}
+body.over section{outline:4px solid var(--ring);outline-offset:-8px;border-radius:12px}
+#moves{background:var(--box);border-top:1px solid var(--ink);max-height:38vh;overflow:auto;padding:0 26px;display:none}
+#moves h3{display:flex;align-items:center;font-size:16px;font-weight:500;margin:0;padding:10px 0;position:sticky;top:0;background:var(--box)}
+#moves.done>div{display:none}#moves h3 button{margin-left:auto;color:var(--accent);padding:4px 8px}
+.move{display:grid;grid-template-columns:1fr auto;gap:2px 14px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.move div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.move small{color:var(--dim);grid-column:1;overflow-wrap:anywhere}
+.move.bad small{color:var(--bad)}.move.good small{color:var(--good)}
+.move button{grid-row:1/3;grid-column:2;padding:8px;color:var(--dim)}
+.bar{grid-column:1;height:8px;border-radius:4px;background:var(--bar);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+dialog{border:0;border-radius:10px;padding:0;background:var(--box);color:var(--ink);width:min(470px,92vw);box-shadow:0 10px 50px #0008}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:20px;font-weight:500;text-align:center;margin:26px 24px 8px;overflow-wrap:anywhere}
+dialog p{text-align:center;color:var(--dim);margin:0 24px 20px;overflow-wrap:anywhere}
+dialog input[type=text]{display:block;width:calc(100% - 48px);margin:6px 24px 22px;padding:12px;font:inherit;border:1px solid var(--line);border-radius:5px;background:var(--field);color:var(--ink)}
+dialog label{display:flex;gap:10px;justify-content:center;align-items:center;margin:0 24px 20px}
+dialog .foot{display:flex;border-top:1px solid var(--line)}
+dialog .foot button{flex:1;padding:16px 8px;text-align:center;color:var(--accent)}
+dialog .foot button+button{border-left:1px solid var(--line)}
+dialog .foot .bad{color:var(--bad)}
+dialog .foot button:disabled{color:var(--dim);opacity:.55;cursor:default}
+dialog .menu button{display:flex;gap:14px;align-items:center;width:100%;padding:15px 24px;border-top:1px solid var(--line)}
+#door{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px}
+#door h1{font-size:25px;font-weight:500;margin:0}#door p{margin:0;color:var(--dim);max-width:460px}
+#door strong{font-size:66px;letter-spacing:6px;font-weight:500;color:var(--accent)}
+.hide{display:none!important}
+@media(max-width:760px){
+ header{margin:0 10px;padding:10px 6px}#waits{margin:10px 10px 0}
+ main{flex-direction:column}nav button{white-space:normal}nav{min-width:0;flex-direction:row;padding:6px 6px 0;gap:0;justify-content:space-around}nav small{display:none}
+ nav button{flex:1;flex-direction:column;gap:3px;font-size:13px;padding:8px 2px;border-left:0;border-bottom:3px solid transparent;text-align:center}nav button.on{border-bottom-color:var(--accent)}
+ section{padding:10px 12px 0;min-height:0}.row .t{display:none}.row .i{min-width:60px}#moves{padding:0 14px}#tools .b{padding:10px 13px}#tools [data-a=new] span{display:none}#crumbs{min-width:90px}
+}
+</style>
+</head>
+<body>
+<header><img src="/icon.png" alt=""><b>NXDrop</b><span id="name"></span></header>
+<div id="waits" role="status"><svg viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg><span></span></div>
+<div id="door"><h1></h1></div>
+<main class="hide">
+<nav aria-label="Drives"></nav>
+<section><div id="tools"></div><div id="list"></div></section>
+</main>
+<div id="moves"><h3><span></span><button></button></h3><div></div></div>
+<input type="file" id="pick" multiple class="hide"><input type="file" id="pickdir" webkitdirectory class="hide">
+<dialog></dialog>
+<script>
+"use strict";
+// Words: the English text is the key. "{}" takes the next value; "a|b" are the forms for one and for many.
+const W=/*WORDS*/{},lang=document.documentElement.lang;
+const fill=(s,a)=>{let i=0;return s.replace(/\{(\d?)\}/g,(_,k)=>a[k?k-1:i++]??"")};
+const T=(s,...a)=>fill(W[s]||s,a);
+const form=(l,n)=>/^(ja|ko|zh)/.test(l)?0:l==="fr"||l==="pt-BR"?+(n>1):l==="ru"?(n%10===1&&n%100!==11?0:n%10>1&&n%10<5&&(n%100<12||n%100>14)?1:2):+(n!==1);
+const N=(s,n,...a)=>{const t=W[s],f=(t||s).split("|");return fill(f[Math.min(form(t?lang:"en",n),f.length-1)],[n,...a])};
+const $=(s,e=document)=>e.querySelector(s),I={
+card:'<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11zM6 16h.01M10 16h.01"/>',
+pack:'<path d="M16 16h6M19 13v6M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14M7.5 4.27l9 5.15M3.29 7 12 12l8.71-5M12 22V12"/>',
+save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+pic:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+up:'<path d="M12 3v12M17 8l-5-5-5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',down:'<path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"/>',
+plus:'<path d="M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+pen:'<path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4"/>',
+bin:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',
+more:'<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',eye:'<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'},
+icon=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const esc=s=>s.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),enc=encodeURIComponent;
+const size=n=>n<1000?n+" "+T("B"):n<1e6?(n/1024).toFixed(0)+" "+T("KB"):n<1e9?(n/1048576).toFixed(n<1e7?1:0).replace(".",T("."))+" "+T("MB"):(n/1073741824).toFixed(2).replace(".",T("."))+" "+T("GB");
+const date=t=>{const m=/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/.exec(t||"");if(!m)return"";return new Date(m[1],m[2]-1,m[3],m[4],m[5]).toLocaleString(lang==="en"?"en-US":lang,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
+const join=(d,n)=>d==="/"?"/"+n:d+"/"+n,isPic=n=>/\.(jpe?g|png|gif|bmp|webp|mp4)$/i.test(n),isTitle=n=>/\.(nsp|nsz|xci|xcz)$/i.test(n);
+let drives=[],drive=0,dir="/",items=[],sel=new Set(),moves=[],moving=false,seen="",inside=false,loads=0,lost=0;
+
+async function call(method,path,query={},more={}){
+  const q=Object.entries(query).map(([k,v])=>k+"="+enc(v)).join("&");
+  const r=await fetch("/api/"+path+(q?"?"+q:""),{method,headers:method==="GET"?{}:{"X-NXDrop":"1"},cache:"no-store",...more});
+  const j=await r.json().catch(()=>({error:T("The console gave no answer")}));
+  if(r.status===401){if(inside){inside=false;enter()}throw Error("out")}
+  if(!r.ok&&!j.no)throw Error(j.error||T("That didn't work"));
+  return j}
+
+// ---- getting in ----
+function door(h,p="",number=0,button=""){
+  $("main").classList.add("hide");const d=$("#door");d.classList.remove("hide");
+  d.innerHTML=`<h1>${h}</h1>${number?`<strong>${number}</strong>`:""}<p>${p}</p>${button?`<button class="b main" style="margin-top:14px">${button}</button>`:""}`;
+  return $("button",d)}
+async function enter(again){
+  const k=/k=([0-9a-f]+)/.exec(location.hash);
+  if(k)history.replaceState(null,"","/");
+  step=history.state&&history.state.step||0;[drive,dir]=fromAddress();history.replaceState({step},"",address(drive,dir));
+  const q={};if(k)q.k=k[1];if(again)q.again=1;
+  for(;;){
+    let j;try{j=await call("POST","enter",q)}catch(e){door(T("The console can't be reached"),T("Is NXDrop still open there, and is this device on the same Wi-Fi?"));await sleep(2000);continue}
+    delete q.again;
+    if(j.in){inside=true;lost=0;$("#door").classList.add("hide");$("main").classList.remove("hide");await start();return}
+    if(j.no){door(T("The console said no"),"",0,T("Ask Again")).onclick=()=>enter(1);return}
+    if(j.ask)door(T("Press \"{}\" on the console",T("Allow")),T("The console shows the same number."),j.ask);else door(T("One moment..."),T("The console is asking about another device."));
+    await sleep(900)}}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function start(){drives=await call("GET","drives");$("nav").innerHTML=drives.map((d,i)=>`<button data-i="${i}">${icon(["card","pack","save"][i])}<span>${esc(d.label)}</span></button>`).join("")+"<small></small>";space();await open(drive,dir)}
+function space(){const s=$("nav small");if(s&&drives[0])s.textContent=T("{} free on the SD Card",size(drives[0].free))}
+$("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.i,"/")};
+
+// ---- back and forward ----
+// Every folder has its own address behind the "#", so the browser's buttons, mouse keys and swipes work, and so does reloading.
+const kinds=["card","games","saves"],scrolls=new Map();let step=0,quiet=false;
+const address=(d,p)=>"#"+kinds[d]+(p==="/"?"":p.split("/").map(enc).join("/"));
+function fromAddress(){
+  let m=/^#(\w+)((?:\/[^/]+)*)\/?$/.exec(location.hash),p="/";const d=m?kinds.indexOf(m[1]):-1;
+  if(d<0)return[0,"/"];
+  try{p=decodeURIComponent(m[2])||"/"}catch(e){}
+  return[d,d?"/":p]}
+const title=()=>{document.title=(dir!=="/"?dir.slice(dir.lastIndexOf("/")+1):drive?drives[drive].label:$("#name").textContent||T("Files"))+" - NXDrop"};
+function go(d,p){
+  if(d===drive&&p===dir)return open(d,p);
+  scrolls.set(step,$("#list").scrollTop);for(const k of scrolls.keys())if(k>step)scrolls.delete(k);
+  history.pushState({step:++step},"",address(d,p));return open(d,p)}
+addEventListener("popstate",e=>{
+  if(quiet){quiet=false;return}
+  const to=e.state&&e.state.step!==undefined?e.state.step:null;
+  // A question is open: the button closes only that, as on a phone.
+  if(box.open&&to!==null&&to!==step){quiet=true;box.close();history.go(step-to);return}
+  if(box.open)box.close();
+  scrolls.set(step,$("#list").scrollTop);
+  if(to===null)history.replaceState({step:++step},"",location.hash||address(0,"/"));else step=to;
+  const[d,p]=fromAddress();
+  if(!inside){drive=d;dir=p;return}
+  open(d,p,scrolls.get(step)||0)});
+
+// ---- the list ----
+async function open(d,p,at){
+  const n=++loads,top=at!==undefined?at:drive===d&&dir===p?$("#list").scrollTop:0;drive=d;dir=p;sel.clear();title();
+  if(location.hash!==address(d,p))history.replaceState({step},"",address(d,p));
+  document.querySelectorAll("nav button").forEach((b,i)=>b.classList.toggle("on",i===d));
+  tools();
+  if(d===1){$("#list").innerHTML=dropBox("pack",T("Drop games here"),T("NSP, NSZ, XCI or XCZ. The console asks before it installs anything."),T("Choose Files"));items=[];return}
+  let all;try{all=await call("GET","list",{d,p})}catch(e){if(n!==loads||e.message==="out")return;if(p!=="/"&&!(e instanceof TypeError))return open(d,parent(p));items=[];$("#list").innerHTML=`<div class="none">${esc(e instanceof TypeError?T("The console can't be reached"):e.message)}</div>`;tools();return}
+  if(n!==loads)return;
+  items=all.sort((a,b)=>(b.d||0)-(a.d||0)||a.n.localeCompare(b.n,undefined,{numeric:true,sensitivity:"base"}));show();$("#list").scrollTop=top}
+const parent=p=>p.slice(0,p.lastIndexOf("/"))||"/";
+const dropBox=(i,h,t,b)=>`<div class="drop">${icon(i)}<h2>${h}</h2><p>${t}</p><button class="b main" data-pick>${b}</button></div>`;
+function show(){
+  let h=items.map((x,i)=>{const s=/^(.*), ([^,]*) \[([0-9A-F]{16})\]( \d+)?\.zip$/.exec(x.n),save=drive===2&&s;
+    return`<div class="row${sel.has(x.n)?" sel":""}" data-i="${i}"><input type="checkbox" aria-label="${esc(T("Select")+": "+x.n)}"${sel.has(x.n)?" checked":""}><button class="n" title="${esc(x.n)}">${icon(x.d?"folder":drive===2?"save":isPic(x.n)?"pic":isTitle(x.n)?"pack":"file")}<span>${esc(save?s[1]:x.n)}</span></button>${save?`<span class="i">${esc(s[2]==="All users"||s[2]==="Unknown user"?T(s[2]):s[2])}</span>`:""}<span class="i t">${date(x.t)}</span><span class="i">${x.d?"":size(x.s)}</span><button class="m" aria-label="${esc(T("More")+": "+x.n)}">${icon("more")}</button></div>`}).join("");
+  if(!items.length)h=`<div class="none">${T(drive===2?"No saves on this console yet":"This folder is empty")}</div>`;
+  if(drive===2)h+=dropBox("save",T("Put a save on the console"),T("Drop a save that NXDrop made, or a zipped save folder. The console asks who gets it."),T("Choose File")).replace('class="drop"','class="drop small"');
+  $("#list").innerHTML=h;tools()}
+function tools(){
+  const t=$("#tools"),n=sel.size;
+  let c=`<button data-p="/">${esc(drives[drive]?drives[drive].label:"")}</button>`,p="";
+  for(const x of dir.split("/").filter(Boolean)){p+="/"+x;c+=`<i>›</i><button data-p="${esc(p)}">${esc(x)}</button>`}
+  
+  t.innerHTML=`<div id="crumbs">${n?`<b style="font-weight:500">${esc(N("{} selected|{} selected",n))}</b>`:c}</div>`+(n?`${n<items.length?`<button class="b" data-a="every">${T("Select All")}</button>`:""}<button class="b" data-a="down">${icon("down")}${T("Download")}</button>${drive?"":`<button class="b bad" data-a="del">${icon("bin")}${T("Delete")}</button>`}<button class="b" data-a="none">${T("Cancel")}</button>`:
+   drive===0?`<button class="b" data-a="new" aria-label="${T("New Folder")}">${icon("plus")}<span>${T("New Folder")}</span></button><button class="b main" data-pick>${icon("up")}${T("Upload")}</button>`:drive===2&&items.length?`<button class="b" data-a="all">${icon("down")}${T("Download All")}</button>`:"")}
+$("#tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if("pick"in b.dataset)return pick();if(b.dataset.p)return go(drive,b.dataset.p);
+  const a=b.dataset.a;if(a==="new")newFolder();else if(a==="none"){sel.clear();show()}else if(a==="every"){items.forEach(x=>sel.add(x.n));show()}else if(a==="down")download([...sel]);else if(a==="all")download(items.map(x=>x.n));else if(a==="del")del([...sel])};
+$("#list").onclick=e=>{
+  if(e.target.closest("[data-pick]"))return pick();
+  const r=e.target.closest(".row");if(!r)return;const x=items[+r.dataset.i];
+  if(e.target.matches("input")){e.target.checked?sel.add(x.n):sel.delete(x.n);r.classList.toggle("sel",e.target.checked);return tools()}
+  if(x.d&&!e.target.closest(".m"))return go(drive,join(dir,x.n));
+  if(isPic(x.n)&&!e.target.closest(".m"))return look(x.n);
+  menu(x)};
+const url=(n,v)=>`/api/file?d=${drive}&p=${enc(join(dir,n))}${v?"&view=1":""}`;
+const look=n=>window.open(url(n,1),"_blank","noopener");
+async function download(names){
+  if(!drive&&(names.length>1||items.some(x=>x.n===names[0]&&x.d)))return zip(names);
+  for(const n of names){const x=items.find(i=>i.n===n);if(!x||x.d)continue;const a=document.createElement("a");a.href=url(n);a.download=n;document.body.append(a);a.click();a.remove();await sleep(700)}sel.clear();show()}
+
+// Folders, or more than one file: the console sends one ZIP.
+async function zip(names){
+  const stop=new AbortController();let over=false;
+  const shown=ask(T("Getting the ZIP ready..."),T("NXDrop is looking through the files."),[T("Cancel")]).then(()=>{if(!over)stop.abort()});
+  try{const j=await call("POST","zip",{d:drive,p:dir},{body:names.join("\n"),signal:stop.signal});over=true;box.close();await shown;
+    const a=document.createElement("a");a.href="/api/zip?id="+j.id;a.download=j.name;document.body.append(a);a.click();a.remove();sel.clear();show()}
+  catch(e){over=true;if(stop.signal.aborted)return;box.close();await shown;if(e.message!=="out")tell(T("That didn't work"),e.message)}}
+
+// ---- questions ----
+const box=$("dialog");
+function ask(h,p,buttons,extra="",word=""){return new Promise(done=>{
+  box.innerHTML=`<form method="dialog"><h2>${esc(h)}</h2>${p?`<p>${esc(p)}</p>`:""}${extra}<div class="foot">${buttons.map((b,i)=>`<button value="${i}"${b.startsWith("!")?' class="bad"':""}>${esc(b.replace("!",""))}</button>`).join("")}</div></form>`;
+  box.returnValue="0";box.onclose=()=>done([+box.returnValue||0,$("input",box)]);box.showModal();
+  const i=$("input[type=text]",box);if(i){i.focus();const k=i.value.lastIndexOf(".");i.setSelectionRange(0,k>0?k:i.value.length);i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();if(word)return;box.close(String(buttons.length-1))}}}else $(buttons.some(b=>b[0]==="!")?".foot button":".foot button:last-child",box).focus();
+  if(word){const b=$(".foot button:last-child",box),t=()=>{b.disabled=i.value.trim().toLowerCase()!==word};i.oninput=t;t()}})}
+const tell=(h,p)=>ask(h,p,[T("OK")]);
+function menu(x){
+  const o=[];if(!x.d){if(isPic(x.n))o.push(["eye",T("View"),()=>look(x.n)]);o.push(["down",T("Download"),()=>download([x.n])])}else if(!drive)o.push(["down",T("Download as ZIP"),()=>download([x.n])]);
+  if(!drive)o.push(["pen",T("Rename"),()=>rename(x)],["bin",T("Delete"),()=>del([x.n])]);
+  box.innerHTML=`<h2>${esc(x.n)}</h2><div class="menu" style="margin-top:16px">${o.map((b,i)=>`<button data-i="${i}">${icon(b[0])}${b[1]}</button>`).join("")}</div><div class="foot"><button>${T("Cancel")}</button></div>`;
+  let act;box.onclose=()=>{box.onclose=null;if(act)act()};box.onclick=e=>{const b=e.target.closest("button");if(b||e.target===box){box.onclick=null;if(b&&b.dataset.i)act=o[+b.dataset.i][2];box.close()}};box.showModal()}
+const wrong=n=>!n||n==="."||n===".."||/[\\/:*?"<>|\x00-\x1f]/.test(n)||/[. ]$/.test(n);
+async function named(h,was,act){const[b,i]=await ask(h,"",[T("Cancel"),T("OK")],`<input type="text" maxlength="200" autocomplete="off" value="${esc(was)}">`);if(!b)return;const n=i.value.trim();if(n===was)return;if(wrong(n))return tell(T("This name can't be used"),T("These signs are not allowed: {}","\\ / : * ? \" < > |"));try{await act(n)}catch(e){if(e.message!=="out")tell(T("That didn't work"),e.message)}open(drive,dir)}
+const newFolder=()=>named(T("Name of the new folder"),"",n=>call("POST","folder",{d:drive,p:join(dir,n)}));
+const rename=x=>named(T("New name"),x.n,n=>call("POST","rename",{d:drive,p:join(dir,x.n),to:join(dir,n)}));
+// Deleting: nothing goes by a stray Enter, and whatever takes much with it wants a word typed.
+async function del(names){
+  const d=drive,p=dir,holds={},one=names.length===1;let files=0,folders=0,bytes=0;
+  try{for(const n of names){const x=items.find(i=>i.n===n);if(!x)continue;if(!x.d){files++;bytes+=x.s;continue}
+    const k=await call("GET","inside",{d,p:join(p,n)});holds[n]=k.files+k.folders;folders+=1+k.folders;files+=k.files;bytes+=k.bytes}}
+  catch(e){if(e.message!=="out")tell(one?T("\"{}\" can't be deleted",names[0]):T("These can't all be deleted"),e.message);return}
+  const much=Object.values(holds).some(x=>x)||names.length>=10,inner=one&&folders,more=folders-(inner?1:0),word=T("DELETE");
+  const what=[files?N("{} file|{} files",files):"",more>0?N("{} folder|{} folders",more):"",size(bytes)].filter(Boolean).join(", ");
+  const[b]=await ask(one?T(inner?"Delete the folder \"{}\"?":"Delete \"{}\"?",names[0]):N("Delete {} item?|Delete {} items?",names.length),
+    (inner?(files||more?T("Everything in it goes too: {}.",what)+" ":T("It is empty.")+" "):one?"":what+". ")+T("This can't be undone."),[T("Cancel"),"!"+T("Delete")],
+    much?`<p style="margin-bottom:0;color:var(--ink)">${esc(T("Type {} to go on:",word))}</p><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="${esc(T("Type {} to go on:",word))}">`:"",much?word.toLowerCase():"");
+  if(!b)return;
+  for(const n of names)try{await call("POST","delete",{d,p:join(p,n),...(n in holds?{holds:holds[n]}:{})})}catch(e){if(e.message!=="out")await tell(T("\"{}\" was not deleted",n),e.message);break}
+  open(drive,dir)}
+
+// ---- sending ----
+function pick(){const f=$("#pick");f.accept=drive===1?".nsp,.nsz,.xci,.xcz":drive===2?".zip":"";f.value="";f.click()}
+$("#pick").onchange=e=>send([...e.target.files].map(f=>({f,path:f.name})));
+async function walk(entry,at,out){
+  if(entry.isFile)out.push({f:await new Promise((a,b)=>entry.file(a,b)),path:at+entry.name});
+  else{out.push({folder:at+entry.name});const r=entry.createReader();for(;;){const k=await new Promise((a,b)=>r.readEntries(a,b));if(!k.length)break;for(const x of k)await walk(x,at+entry.name+"/",out)}}}
+let depth=0;const withFiles=e=>inside&&e.dataTransfer&&[...e.dataTransfer.types].includes("Files");
+addEventListener("dragenter",e=>{if(withFiles(e)){e.preventDefault();depth++;document.body.classList.add("over")}});
+addEventListener("dragover",e=>{if(withFiles(e)){e.preventDefault();e.dataTransfer.dropEffect="copy"}});
+addEventListener("dragleave",e=>{if(withFiles(e)&&--depth<=0){depth=0;document.body.classList.remove("over")}});
+addEventListener("drop",async e=>{if(!withFiles(e))return;e.preventDefault();depth=0;document.body.classList.remove("over");
+  const entries=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean),plain=[...e.dataTransfer.files],out=[];
+  if(entries.length)try{for(const x of entries)await walk(x,"",out)}catch(x){return tell(T("These files can't be read"),T("Try again, or choose them with the button."))}else for(const f of plain)out.push({f,path:f.name});
+  send(out)});
+async function send(list){
+  const d=drive,at=dir;if(!list.length)return;
+  if(d===1){const bad=list.filter(x=>x.f&&!isTitle(x.path));list=list.filter(x=>x.f&&isTitle(x.path));if(bad.length)await tell(N("{} file was left out|{} files were left out",bad.length),T("Only NSP, NSZ, XCI and XCZ can be installed."))}
+  if(d===2){const bad=list.filter(x=>x.f&&!/\.zip$/i.test(x.path));list=list.filter(x=>x.f&&/\.zip$/i.test(x.path));if(bad.length)await tell(N("{} file was left out|{} files were left out",bad.length),T("A save is a ZIP file."))}
+  if(d)for(const x of list)x.path=x.path.split("/").pop();
+  // Names that are taken: ask once, for all of them if wanted.
+  let rule=0;const have=new Map();
+  if(!d)for(const x of list){if(!x.f)continue;const full=join(at,x.path),p=parent(full),n=full.slice(full.lastIndexOf("/")+1);
+    if(!have.has(p))have.set(p,await call("GET","list",{d,p}).then(l=>new Map(l.map(i=>[i.n.toLowerCase(),i]))).catch(()=>new Map()));
+    const there=have.get(p).get(n.toLowerCase());if(!there){continue}
+    let r=rule;if(!r){const[b,i]=await ask(T("\"{}\" is there already",n),there.d?T("There is a folder with this name."):"",[T("Skip"),T("Keep Both"),...(there.d?[]:[T("Replace")])],`<label><input type="checkbox"> ${esc(T("Do the same for all others"))}</label>`);r=b+1;if(i&&i.checked)rule=r}
+    if(r===1||(r===3&&there.d))x.skip=true;else if(r===3)x.over=true;
+    else{const k=n.lastIndexOf("."),a=k>0?n.slice(0,k):n,z=k>0?n.slice(k):"";let i=2,m;do m=`${a} (${i++})${z}`;while(have.get(p).has(m.toLowerCase()));x.path=x.path.slice(0,x.path.length-n.length)+m;have.get(p).set(m.toLowerCase(),{n:m})}}
+  for(const x of list)if(!x.skip)moves.push({...x,d,at,name:x.path||x.folder,total:x.f?x.f.size:0,done:0,state:"wait"});
+  draw();run()}
+async function run(){
+  if(moving)return;moving=true;const touched=new Set();let wake=null;
+  try{wake=navigator.wakeLock&&await navigator.wakeLock.request("screen")}catch(e){}
+  for(let m;(m=moves.find(x=>x.state==="wait"));){
+    m.state="run";draw();
+    if(m.folder!==undefined){try{await call("POST","folder",{d:m.d,p:join(m.at,m.folder),there:1});m.state="gone"}catch(e){m.state="bad";m.note=e.message}}
+    else await put(m);
+    touched.add(m.d);moves=moves.filter(x=>x.state!=="gone");draw();
+    if(m.d===drive&&(m.state==="good"||m.state==="bad")&&!moves.some(x=>x.state==="wait"&&x.d===drive&&x.total<1e7))open(drive,dir)}
+  moving=false;if(wake)wake.release();draw();if(touched.has(drive)&&!sel.size)open(drive,dir);call("GET","drives").then(d=>{drives=d;space()}).catch(()=>{})}
+function put(m){return new Promise(done=>{
+  const x=new XMLHttpRequest(),id=Math.random().toString(36).slice(2);m.x=x;const t0=performance.now();let last=t0,was=0;
+  x.open("PUT",`/api/file?d=${m.d}&p=${enc(join(m.at,m.path))}${m.over?"&over=1":""}`);x.setRequestHeader("X-NXDrop","1");x.setRequestHeader("X-Upload",id);
+  x.upload.onprogress=e=>{const t=performance.now();m.done=e.loaded;if(t-last>400){const v=(e.loaded-was)/(t-last)*1000;m.speed=m.speed?m.speed*.7+v*.3:v;last=t;was=e.loaded;draw()}};
+  const end=(s,n)=>{m.state=s;m.note=n;m.x=null;done()};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status===200)end("good",j.note||"");else end("bad",j.error||T("That didn't work"))};
+  x.onabort=()=>end("bad",T("Cancelled"));
+  x.onerror=async()=>{const j=await call("GET","result",{id}).catch(()=>({}));end("bad",j.error||T("The connection was lost"))};
+  x.send(m.f)})}
+let drawn=0;
+function draw(){if(drawn)return;drawn=requestAnimationFrame(()=>{drawn=0;
+  const b=$("#moves");b.style.display=moves.length?"block":"none";if(!moves.length)return;
+  const left=moves.filter(m=>m.state==="wait"||m.state==="run").length,bad=moves.filter(m=>m.state==="bad").length;
+  $("h3 span",b).textContent=left?N("{} file to go|{} files to go",left):bad?N("{} file was not copied|{} files were not copied",bad):T("All files copied");b.classList.toggle("done",!left&&!bad);$("h3 button",b).classList.toggle("hide",left===moves.length);
+  const order=[...moves.filter(m=>m.state==="run"),...moves.filter(m=>m.state==="bad"),...moves.filter(m=>m.state==="wait"),...moves.filter(m=>m.state==="good").reverse()].slice(0,60);
+  b.lastElementChild.innerHTML=order.map(m=>{const i=moves.indexOf(m),run=m.state==="run",full=m.done>=m.total;
+   const t=run?(m.total?(full?T("Almost done"):`${T("{} of {}",size(m.done),size(m.total))}${m.speed?", "+size(m.speed)+"/s":""}`):T("Copying...")):m.state==="wait"?T("Waiting"):m.state==="good"?(m.note||T(m.d===1?"Look at the console":"Copied to the console")):m.note;
+   return`<div class="move ${m.state}"><div>${esc(m.name)}</div>${run?`<span class="bar"><i style="width:${m.total?Math.min(100,m.done/m.total*100).toFixed(1):0}%"></i></span>`:""}<small>${esc(t)}</small>${run||m.state==="wait"?`<button data-i="${i}" aria-label="${T("Cancel")}">${icon("x")}</button>`:""}</div>`}).join("")})}
+$("#moves").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.i===undefined)moves=moves.filter(m=>m.state==="run"||m.state==="wait");else{const m=moves[+b.dataset.i];if(m.x)m.x.abort();else if(m.state==="wait"){m.state="bad";m.note=T("Cancelled")}}draw()};
+addEventListener("beforeunload",e=>{if(moving)e.preventDefault()});
+
+// ---- what the console is doing ----
+async function watch(){for(;;){await sleep(document.hidden&&!moving?4000:1200);if(!inside)continue;
+  try{const s=await call("GET","state");if(lost)open(drive,dir);if(lost>1&&$("#door").classList.contains("hide")===false){$("#door").classList.add("hide");$("main").classList.remove("hide")}lost=0;
+    $("#name").textContent=s.name;title();if(s.lang!==lang&&!moving&&!box.open&&!sel.size)return location.reload();const w=$("#waits");w.style.display=s.waits?"flex":"none";$("span",w).textContent=s.waits;
+    const now=s.jobs.map(j=>j.id+j.state).join();if(seen&&now!==seen&&!moving&&!sel.size&&!box.open&&drive!==1)open(drive,dir);seen=now}
+  catch(e){if(e.message!=="out"&&++lost===3)door(T("The console can't be reached"),T("Is NXDrop still open there, and is this device on the same Wi-Fi?")+" "+T("This page goes on by itself."))}}}
+$("#door h1").textContent=T("Connecting...");$("#moves h3 button").textContent=T("Clear");$("nav").setAttribute("aria-label",T("Drives"));
+enter();watch();
+</script>
+</body>
+</html>

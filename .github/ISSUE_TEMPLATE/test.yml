@@ -1,0 +1,12 @@
+name: "Tell me how a test went"
+description: "Saves with an emulator, saves between two consoles, other models and firmware"
+labels: ["tested"]
+body:
+  - {"type": "markdown", "attributes": {"value": "You tried something that I can't try myself: thank you! **\"It just works\" is a very good report, too.**"}}
+  - {"type": "dropdown", "id": "test", "attributes": {"label": "What did you try?", "options": ["Saves from the Switch to an emulator (NXDrop Saves)", "Saves from an emulator to the Switch (NXDrop Saves)", "Saves between two consoles, Local Wireless", "Saves between two consoles, Same Wi-Fi", "Another model or firmware"], "multiple": true}, "validations": {"required": true}}
+  - {"type": "dropdown", "id": "result", "attributes": {"label": "How did it go?", "options": ["Everything worked", "Some of it worked", "It didn't work"]}, "validations": {"required": true}}
+  - {"type": "textarea", "id": "more", "attributes": {"label": "Tell me more", "description": "Which game, which emulator and version, what did you see? Did the game accept the save?"}, "validations": {"required": true}}
+  - {"type": "input", "id": "version", "attributes": {"label": "Version of NXDrop", "description": "On the page \"About\", or in the first line of the log"}, "validations": {"required": true}}
+  - {"type": "input", "id": "console", "attributes": {"label": "Your console", "description": "Model, firmware and Atmosphère version, for example: Switch Lite, 22.1.0, 1.11.1. The log has it, too"}, "validations": {"required": true}}
+  - {"type": "textarea", "id": "files", "attributes": {"label": "Files", "description": "If something didn't work. Switch: the files from \"switch/NXDrop/logs\". PC: in NXDrop Saves, click \"Something went wrong?\""}, "validations": {"required": false}}
+  - {"type": "checkboxes", "id": "clean", "attributes": {"label": "Before you send it", "options": [{"label": "My files hold no games, no title files and no keys", "required": true}]}}

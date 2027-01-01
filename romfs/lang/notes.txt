@@ -1,0 +1,127 @@
+Done
+It isn't there any more
+Something with this name is already there
+Not enough free space
+Protected system folder (see Settings)
+This kind of file can't be installed
+The name can't be used on the SD card
+The file is too large
+In use by something else
+The file is damaged
+The connection was cut off
+Cancelled
+Needs a newer system version
+A newer version is already installed
+System software is never installed
+The SD card reported an error
+Error
+Damaged on the SD card. Copy it again.
+A compressed part is damaged
+A compressed part has a kind of blocks that NXDrop doesn't know
+Not enough memory
+Not enough memory to unpack this file. Open the Homebrew Menu by holding R while a game starts
+The file is damaged (it can't be unpacked)
+A compressed part is cut off
+This is not an NSP, NSZ, XCI or XCZ file, only its name says so
+This game card file holds no title that can be installed
+The file contains a part with a wrong name
+This file holds no title that can be installed
+Needs {}, but the {t} has only {} free
+The {t} refused the new title ({})
+Writing to the {t} failed ({})
+The file is damaged (a part has no proper start)
+The console can't read game card files right now ({})
+The file is damaged (the title's description doesn't match its check sum)
+This console only accepts unchanged titles. A game card file can't be installed on it ({})
+The console can't read this title. It may be made for a newer system ({})
+The title's description is damaged
+Needs system version {}. This console has {}
+Already installed. Installing again replaces it
+A part of the title is missing in this file
+The file is damaged (a check sum is wrong). Get it again
+A newer update is already installed. It stays
+Update
+Game or program
+Add-on
+The file didn't arrive completely
+The file has a ticket without its certificate
+The console refused the title's ticket ({})
+The {t} could not take the title ({})
+The console's list of titles could not be changed ({})
+Installed, but the HOME Menu could not be told ({})
+Installed on the {t}
+Installed on the {t}. You find it on the HOME Menu
+{t}. File deleted
+{t}. The file could not be deleted
+Not installed
+Which game is it? Put its number into the file's name, like 01007EF00011E000.zip
+Checked. The console asks where to put it
+The network can't be used ({})
+The network can't be used
+The other console is gone
+The other console is choosing
+The connection to the other console was lost
+The other console doesn't want the saves
+The other console doesn't answer
+The other console has stopped
+The other console said no
+The other console sent something that can't be understood
+The other console can't be reached. Hold both consoles close together and try again
+Local wireless can't be used right now ({}). Is flight mode on? "Same Wi-Fi" may work
+This console is not connected to Wi-Fi. Connect it in System Settings, or use "Local Wireless"
+Backed up
+Restored
+The game is open. Close it, then try again
+The save can't be read ({})
+The save is empty
+The SD card is full. The backup needs {}
+The backup could not be written ({t})
+The backup is not the same as the save. The SD card may be faulty
+The file is gone
+This ZIP file can't be used
+This is no save. Unpacked it would need {}
+The file is damaged ("{}")
+There is no save in this file
+The file can't be read
+The console could not make a new save ({}). Start the game once, then try again
+The save can't be opened ({})
+The console could not make the save larger ({})
+The save could not be written ({t})
+no room
+The save is not the same as the backup
+Nothing was changed, because the present save could not be backed up: {t}
+{t}. The earlier save is back
+{t}. The earlier save is among the backups
+Too much
+Too much at once
+Not understood
+Not found
+The size must be known
+Open the address that the console shows
+The console hasn't let this device in
+This name can't be used
+Something in this folder has changed. Look at it again first.
+This folder isn't empty.
+That is more than 200,000 files. Take fewer folders at once.
+Please choose the files again
+Copied over Wi-Fi
+Can't be read: {}
+This works only with Atmosphere
+The file {} can't be read
+The file {} is too long
+The SD card can't be written
+The list is in place. Restart the console, then look here again
+Another program may be using the USB port. NXDrop tries again by itself.{}
+The console doesn't allow installing right now ({})
+{t}. Waiting for the PC to stop sending.
+Android phone
+Android tablet
+Device
+SD Card
+System Memory
+Unknown user
+All users
+The file is damaged or not complete
+Installing
+Received
+Sent

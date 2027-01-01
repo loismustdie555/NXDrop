@@ -1,0 +1,20 @@
+# made while building
+build/
+build-emulator/
+out/
+__pycache__/
+*.log
+*.nro
+*.elf
+*.exe
+
+# never here: games, title files, saves, keys
+*.nsp
+*.nsz
+*.xci
+*.xcz
+*.nca
+*.sav
+*.keys
+.env
+logs/
