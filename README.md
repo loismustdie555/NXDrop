@@ -117,12 +117,11 @@ FAT32 can't hold files over 4 GB: for games, exFAT is better. The console has on
 
 ## Help wanted
 
-NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing, restoring saves, backing up games (installed ones and a game card), a USB drive and going back to the version before work there. **Some things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
+NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing, restoring saves, backing up games (installed ones and a game card), a USB drive, updating and going back to the version before work there. **Some things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
 
 | What | You need |
 |---|---|
 | **Saves between the Switch and an emulator,** with the small Windows program `NXDrop Saves` | a Windows PC with an emulator that has a save of the same game |
-| **Updating** (going back works on the Switch Lite, the update itself was only tried in an emulator) | 0.3.7 or newer, and a newer version on this page. Did the update work? |
 | **More USB drives, and the dock** (new in 0.3.8) | a USB stick or hard disk, and a dock or a USB-C adapter. It works on the Switch Lite, which can't use a dock. Which drive, which format, dock or adapter? Start with one that holds nothing important |
 | **Saves from console to console** | two modified consoles |
 | **Game backups on other models and firmware** | a modified console that isn't a Switch Lite with 22.1.0, and a game you own. Does your backup install again on your console? Only tell me how it went, **never send the backup** |
