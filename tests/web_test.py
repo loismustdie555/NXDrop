@@ -97,7 +97,8 @@ want(open(os.path.dirname(d) + '/nxd-outside').read() == 'secret', 'outside unto
 for x_ in ('/Nintendo', '/Nintendo/Contents', '/Nintendo/Contents/keep.nca', '/atmosphere', '/switch', '/NINTENDO', '/'):
     want(a.call('POST', path('delete', d=0, p=x_))[0] in (400, 403), 'delete ' + x_)
 want(put(a, 0, '/Nintendo/Contents/keep.nca', b'x', over=1)[0] == 403 and put(a, 0, '/stuff', b'x', over=1)[0] == 409 and open(d + '/Nintendo/Contents/keep.nca').read() == 'k' * 99, 'protected')
-for dr in ('', '3', '9', '-1', '00', 'x'): want(a.call('GET', '/api/list?d=%s&p=/' % dr)[0] == 400, 'drive ' + dr)
+for dr in '3456': want(a.call('GET', '/api/list?d=%s&p=/' % dr)[0] == 404, 'no USB drive ' + dr)
+for dr in ('', '7', '9', '-1', '00', 'x'): want(a.call('GET', '/api/list?d=%s&p=/' % dr)[0] == 400, 'drive ' + dr)
 
 print('installing and saves')
 nsp = open(d + '/game.nsp', 'rb').read()

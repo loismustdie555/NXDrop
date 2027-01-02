@@ -49,6 +49,8 @@ int main(int argc, char** argv) {
             else if (c == "saves") std::cout << (sys.all == was && sys.misuse == 0 ? "same" : "CHANGED") << std::endl;
             else if (c == "log") { for (auto& l : takeLog()) std::cerr << l << "\n"; std::cout << "ok" << std::endl; }
             else if (c.starts_with("lang ")) { core.settings.language = c.substr(5); core.apply(); std::cout << language() << std::endl; }
+            else if (c.starts_with("plug ")) { Volume v; v.key = v.disk = "usb"; v.name = "SanDisk Ultra"; v.format = "exFAT"; v.fs = std::make_shared<PosixFs>(c.substr(5)); core.volumes.plug(std::move(v)); std::cout << "ok" << std::endl; }
+            else if (c == "unplug") { core.volumes.unplug("usb"); std::cout << "ok" << std::endl; }
             else if (c == "quit") break;
         }
     }

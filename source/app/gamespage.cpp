@@ -114,23 +114,27 @@ void Screens::packChoice(const Packer::View& v) {
     if (v.addons.count) add(v.addons, trn("{} add-on (DLC)|{} add-ons (DLC)", size_t(v.addons.count)), &wanted_.addons);
     const bool onlyCard = Packer::onlyCard(v, wanted_), card = onlyCard || wanted_.card;
     const bool any = (wanted_.game && v.parts.open()) || (wanted_.update && v.update.open()) || (wanted_.addons && v.addons.open());
-    const int n = int(rows.size()), type = n, no = n + 1, yes = n + 2;
+    Volume drive;
+    if (!driveAt(wanted_.place, &drive)) wanted_.place.clear();                 // pulled out in the meantime
+    const bool places = !drives_.empty(), usb = !wanted_.place.empty();
+    const int n = int(rows.size()), type = n, place = places ? n + 1 : -1, last = places ? n + 1 : n, no = last + 1, yes = last + 2;
     if (packFocus_ < 0) packFocus_ = yes;
 
     const int bits = wanted_.game | wanted_.update << 1 | wanted_.addons << 2 | card << 3;
     if (packSizeOf_ != std::pair{v.game.id, bits}) { Wanted w = wanted_; w.card = card; packSize_ = any ? c_.packer.fileSize(w) : 0; packSizeOf_ = {v.game.id, bits}; }
-    const u64 free = c_.sdFree;
-    const bool room = !c_.sdTotal || packSize_ <= free;
+    const u64 free = usb ? drive.free : c_.sdFree.load();
+    const bool known = usb ? drive.total != 0 : c_.sdTotal != 0, room = !known || packSize_ <= free, fits = packSize_ <= c_.packer.largest(wanted_.place) && !drive.readOnly;
+    const std::string noFit = trText(errText(drive.readOnly ? Err::ReadOnly : Err::Fat32));
 
     int press = -1;
-    if (hit(plat::Up)) packFocus_ = packFocus_ >= no ? type : std::max(0, packFocus_ - 1);
-    else if (hit(plat::Down)) packFocus_ = packFocus_ >= type ? std::max(packFocus_, yes) : packFocus_ + 1;
+    if (hit(plat::Up)) packFocus_ = packFocus_ >= no ? last : std::max(0, packFocus_ - 1);
+    else if (hit(plat::Down)) packFocus_ = packFocus_ >= last ? std::max(packFocus_, yes) : packFocus_ + 1;
     else if (hit(plat::Left) && packFocus_ == yes) packFocus_ = no;
     else if (hit(plat::Right) && packFocus_ == no) packFocus_ = yes;
-    else if ((hit(plat::Left) || hit(plat::Right)) && packFocus_ == type) press = type;
+    else if ((hit(plat::Left) || hit(plat::Right)) && (packFocus_ == type || packFocus_ == place)) press = packFocus_;
     if (hit(plat::A) && packFocus_ < no) press = packFocus_;
 
-    const float w = 820, kLine = 58, h = 76 + 88 + kLine * float(n + 1) + 34 + 56 + 30 + 72;
+    const float w = 820, kLine = places ? 54 : 58, h = 76 + 88 + kLine * float(last + 1) + 34 + 56 + 30 + 72;
     const Rect b{(W - w) / 2, (H - h) / 2, w, h};
     g_.round(b, 10, l_.box);
     g_.fit(tr("Back up this game?"), b.x + w / 2, b.y + 40, 25, l_.text, Align::Center, w - 60);
@@ -141,7 +145,7 @@ void Screens::packChoice(const Packer::View& v) {
     g_.text(v.game.name, b.x + 124, b.y + 106, 24, l_.text, Align::Left, w - 164);
     g_.fit(tr("Everything is in the backup. Untick what you don't want."), b.x + 124, b.y + 134, 18, l_.dim, Align::Left, w - 164);
     float y = b.y + 162;
-    for (int i = 0; i <= n; i++) {
+    for (int i = 0; i <= last; i++) {
         const Rect q{b.x + 34, y, w - 68, kLine};
         const float m = y + kLine / 2;
         if (i < n) {
@@ -153,6 +157,11 @@ void Screens::packChoice(const Packer::View& v) {
             const float right = x.value.empty() ? 0 : g_.text(x.value, q.x + q.w - 16, m, 20, l_.dim, Align::Right) + 16;
             g_.fit(x.text, q.x + 62, x.more.empty() ? m : m - 11, 22, x.can ? l_.text : l_.dim, Align::Left, q.w - 90 - right);
             if (!x.more.empty()) g_.fit(x.more, q.x + 62, m + 13, 16, x.can ? l_.dim : l_.warn, Align::Left, q.w - 90 - right);
+        } else if (i == place) {
+            g_.icon(usb ? "usb" : "hard-drive", q.x + 28, m, 26, l_.dim);
+            const float half = (q.w - 62) * 0.45f;
+            g_.fit(tr("Goes to"), q.x + 62, m, 22, l_.text, Align::Left, q.w - 90 - half);
+            g_.fit(usb ? tr(drive.name.c_str()) : tr("SD Card"), q.x + q.w - 16, m, 22, l_.accent, Align::Right, half);
         } else {
             g_.rect({q.x + 6, q.y, q.w - 12, 1}, l_.text.fade(0.18f));
             g_.icon(card ? "save" : "package", q.x + 28, m, 26, l_.dim);
@@ -165,10 +174,11 @@ void Screens::packChoice(const Packer::View& v) {
         if (tapped(q)) press = packFocus_ = i;
         y += kLine;
     }
-    const std::string sum = !any ? tr("Nothing is ticked") : trf("Size: {}. Free on the SD Card: {}", sizeText(packSize_), sizeText(free));
+    const std::string sum = !any ? tr("Nothing is ticked") : usb ? trf("Size: {}", sizeText(packSize_)) + (known ? ". " + trf("Free: {}", sizeText(free)) : "") : trf("Size: {}. Free on the SD Card: {}", sizeText(packSize_), sizeText(free));
     g_.fit(sum, b.x + w / 2, y + 26, 19, any && room ? l_.dim : l_.bad, Align::Center, w - 80);
-    if (any && !room) g_.fit(tr("Make room first: delete something, or leave something out"), b.x + w / 2, y + 54, 17, l_.bad, Align::Center, w - 80);
-    else g_.fit(trf("Goes to {}", std::string(Packer::kDir + 1)), b.x + w / 2, y + 54, 17, l_.dim, Align::Center, w - 80);
+    if (any && !fits) g_.fit(noFit, b.x + w / 2, y + 54, 17, l_.bad, Align::Center, w - 80);
+    else if (any && !room) g_.fit(tr("Make room first: delete something, or leave something out"), b.x + w / 2, y + 54, 17, l_.bad, Align::Center, w - 80);
+    else g_.fit(trf("Goes to {}", usb ? drive.name + "/NXDrop/Games" : Packer::dirOn("").substr(1)), b.x + w / 2, y + 54, 17, l_.dim, Align::Center, w - 80);
     g_.fit(tr("Only for yourself, from a game you own. Never share it."), b.x + w / 2, y + 84, 18, l_.warn, Align::Center, w - 80);
 
     std::vector<Button> two(2);
@@ -178,12 +188,18 @@ void Screens::packChoice(const Packer::View& v) {
     if (i == 0 || hit(plat::B)) { c_.packer.close(); return; }
     if (i == 1) {
         if (!any) message(tr("Nothing is ticked"), tr("Tick at least one line."));
+        else if (!fits) message(tr("That won't fit on this drive"), noFit);
         else if (!room) message(tr("Not enough free space"), tr("Make room first: delete something, or leave something out"));
         else if (c_.installer.working()) message(tr("A title is being installed"), tr("Please wait until it is done."));
         else { Wanted want = wanted_; want.card = card; c_.packer.start(want); }
         return;
     }
-    if (press == type) { if (!onlyCard) wanted_.card = !wanted_.card; }
+    if (press >= 0 && press == place) {                                            // the next one: SD card, first drive, second drive, SD card
+        size_t at = 0;
+        for (size_t i = 0; i < drives_.size(); i++) if (drives_[i].path() == wanted_.place) at = i + 1;
+        wanted_.place = at < drives_.size() ? drives_[at].path() : "";
+    }
+    else if (press == type) { if (!onlyCard) wanted_.card = !wanted_.card; }
     else if (press >= 0 && press < n && rows[size_t(press)].can) *rows[size_t(press)].on = !*rows[size_t(press)].on;
 }
 
@@ -194,7 +210,7 @@ void Screens::packBox() {
         Dialog d;
         if (v.step == Packer::Done) {
             d.title = tr("The backup is ready");
-            d.text = baseName(v.path) + "\n" + sizeText(v.total) + "\n" + trf("It is on the SD card in {}. Copy it to the PC with the cable or over Wi-Fi.", std::string(Packer::kDir + 1));
+            d.text = baseName(v.path) + "\n" + sizeText(v.total) + "\n" + (Volumes::slotOf(v.path) ? trf("It is on the USB drive in {}.", "NXDrop/Games") + "\n" + tr("Before you pull the drive out: Files, X, \"Eject\".") : trf("It is on the SD card in {}. Copy it to the PC with the cable or over Wi-Fi.", std::string(Packer::kDir + 1)));
             d.small = tr("It is for you alone. Never share it, with anyone.");
             d.buttons = {{tr("OK"), [] {}}, {tr("Show in Files"), [this, p = v.path] { go(Files); openFolder(parentPath(p), baseName(p)); inside_ = true; }}};
         } else {

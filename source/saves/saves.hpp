@@ -104,6 +104,8 @@ private:
 class Saves {
 public:
     static constexpr const char* kDir = "/switch/NXDrop/Saves";
+    static std::string dirOn(const std::string& place) { return place.empty() ? kDir : place + "/NXDrop/Saves"; }      // place: "/usb1:", empty: the SD card
+    std::function<std::vector<std::string>()> places;       // the USB drives that are there; their backups are shown, too
     static constexpr int kKeepBefore = 5;   // so many copies made by themselves are kept for each save
 
     Saves(RawFs& card, SaveSystem& sys);
@@ -143,7 +145,7 @@ public:
     View view();
     void forget();                          // the result has been seen
     void cancel() { cancel_ = true; }
-    bool startBackup(std::vector<SaveKey> what);
+    bool startBackup(std::vector<SaveKey> what, std::string place = {});
     struct Put { std::string zip; SaveKey to; bool deleteAfter = false; };
     bool startRestore(std::vector<Put> what);
 
@@ -165,8 +167,8 @@ public:
     RawFs& card() { return card_; }
     SaveSystem& system() { return sys_; }
     std::mutex& using_() { return use_; }   // only one opens saves at a time
-    void makeFolders();
-    std::string folderFor(u64 app, const std::string& game);
+    void makeFolders(const std::string& place = {});
+    std::string folderFor(u64 app, const std::string& game, const std::string& place = {});
 private:
     bool start(Kind k, std::function<void()> f);
     void step(const std::string& name, size_t at, size_t of);
@@ -175,7 +177,7 @@ private:
     void load();
     void readBackups();
     void look(Row& r);
-    std::string backupPath(const SaveNote& n);
+    std::string backupPath(const SaveNote& n, const std::string& place = {});
     void thinOut(const SaveKey& k);
     SaveNote noteFor(const SaveKey& k);
     RawFs& card_;

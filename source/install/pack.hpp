@@ -46,12 +46,14 @@ struct Game {
     u64 size() const { u64 n = 0; for (const auto* v : {&game, &update, &addons}) for (const Owned& t : *v) n += t.size(); return n; }
 };
 
-struct Wanted { bool game = true, update = true, addons = true, card = false; };      // card: XCI instead of NSP
+struct Wanted { bool game = true, update = true, addons = true, card = false; std::string place = {}; };      // card: XCI instead of NSP; place: "/usb1:", empty: the SD card
 
 // Lists the games, looks into one, and writes the file, in the background.
 class Packer {
 public:
     static constexpr const char* kDir = "/switch/NXDrop/Games";
+    static std::string dirOn(const std::string& place) { return place.empty() ? kDir : place + "/NXDrop/Games"; }
+    u64 largest(const std::string& place) { return card_.largest(dirOn(place)); }
     using Maker = std::function<Err(std::unique_ptr<Shelf>&, std::string* why)>;
     Packer(Maker m, SdStore& card);
     ~Packer() { stop(); }

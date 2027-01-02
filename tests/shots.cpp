@@ -187,6 +187,7 @@ static int monkey(int seconds) {
     std::mt19937 r(unsigned(seconds) * 7u + 1);
     s.shelf(); s.home.inflate = 1; s.core.settings.ownBackups = true;
     s.core.hub.setLink(Link::Connected, 2);
+    s.core.volumes.eject = [&](const Volume& v) { s.core.volumes.unplug(v.key); return r() % 4 != 0; };
     long frames = 0;
     const char* names[] = {"", ".", "..", "a/b", "CON", "x", "y", "\xFF\xFE", "A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name A very long name"};
     HostFs card2("/tmp/nxd-monkey2"); fs::remove_all("/tmp/nxd-monkey2"); fs::create_directories("/tmp/nxd-monkey2");
@@ -208,6 +209,7 @@ static int monkey(int seconds) {
         if (r() % 120 == 0 && s.core.web.view().state == WebServer::On) ask(s.core.web.ports[0], r() % 2 ? "iPhone" : "Windows");
         if (r() % 150 == 0) s.core.saves.arrived({"/switch/NXDrop/Saves/none.zip", "x.zip", {}});
         if (r() % 300 == 0) { if (r() % 2) other.receive({"Other", "x", 0, 0}, true); else { std::vector<SaveKey> all; for (auto& q : saves2.rows()) all.push_back(q.key); other.send(all, {"Other", "x", 0, 0}, true); } }
+        if (r() % 250 == 0) { const std::string k = std::to_string(r() % 3), root = "/tmp/nxd-monkey-usb" + k; if (r() % 2) s.core.volumes.unplug(k); else { bool there = false; for (const Volume& v : s.core.volumes.all()) there |= v.key == k; if (!there) { fs::create_directories(root + "/Sub"); spill(root + "/Sub/x.txt", 900); Volume v; v.key = v.disk = k; v.name = k == "1" ? "" : "Stick"; v.format = "FAT32"; v.readOnly = k == "2"; v.fs = std::make_shared<PosixFs>(root, true, v.readOnly); s.core.volumes.plug(std::move(v)); } } }
         const auto v = other.view();
         if (v.step == SaveLink::AskSend) other.answer(r() % 4 != 0);
         if (v.step == SaveLink::Looking && !v.peers.empty()) other.pick(v.peers[0].key);
@@ -533,6 +535,75 @@ int main(int argc, char** argv) {
         s.shot("link-waiting-same-game");
         s.press(B);
         g_otherGame = false;
+    }
+
+    // USB drives
+    {
+        s.press(B);
+        s.side(4); s.press(A);
+        s.press(Down); s.press(X);
+        s.press(Up); s.press(Up); s.press(A);
+        s.shot("drive-help");
+        s.press(A); s.press(B);
+        const std::string one = "/tmp/nxd-shots-usb-" + code, two = one + "b";
+        for (auto& x : {one, two}) { fs::remove_all(x); fs::create_directories(x + "/Games"); }
+        fs::create_directories(one + "/Pictures"); spill(one + "/holiday.mp4", 9000000); spill(one + "/tool.nro", 9000);
+        fs::copy_file(s.dir + "/Games/Hazelfield.nsp", one + "/Games/Hazelfield.nsp");
+        auto plug = [&](const std::string& key, const std::string& root, const char* name, const char* format, bool fat) {
+            Volume v;
+            v.key = v.disk = key; v.name = name; v.format = format;
+            v.fs = std::make_shared<PosixFs>(root, fat);
+            s.core.volumes.plug(std::move(v));
+            s.core.measureNow();
+            s.wait(0.9);
+        };
+        s.core.volumes.eject = [&](const Volume& v) { s.core.volumes.unplug(v.key); return true; };
+        s.side(0); s.wait(4);
+        plug("a", one, "Travel Stick", "exFAT", false);
+        s.shot("drive-connected");
+        s.press(A); s.wait(0.2);
+        s.shot("drive-files");
+        s.press(A); s.press(A); s.wait(0.9);
+        s.shot("drive-install");
+        s.press(B); s.wait(0.2);
+        s.side(4); s.press(A); s.press(B); s.press(B); s.press(B);
+        s.press(A); for (int i = 0; i < 3; i++) s.press(Up);
+        plug("b", two, "", "FAT32", true);
+        s.shot("drive-two-in-files");
+        s.press(Down); s.press(X);
+        s.shot("drive-menu");
+        s.press(Up); s.press(A);
+        s.shot("drive-details");
+        s.press(A); s.press(B); s.press(B);
+        // where to?
+        calm(); s.side(2); s.tap(600, 154);
+        s.shot("drive-saves-where");
+        s.press(Down); s.press(A); calm(); s.wait(0.2);
+        s.press(A); calm();
+        s.shot("drive-saves");
+        s.press(X); s.press(A);
+        s.shot("drive-all-backups");
+        s.press(B); s.press(B);
+        s.side(3); s.press(A); for (int i = 0; i < 9; i++) s.press(Up);
+        s.press(A); for (int i = 0; i < 300 && s.core.packer.view().step != Packer::Choose; i++) s.wait(0.01);
+        s.press(Up);
+        s.shot("drive-games-choose");
+        s.press(A); s.wait(0.05);
+        s.shot("drive-games-choose-drive");
+        s.press(Down); s.press(A); for (int i = 0; i < 600 && s.core.packer.working(); i++) s.wait(0.01);
+        s.wait(0.1);
+        s.shot("drive-games-made");
+        if (!fs::exists(one + "/NXDrop/Games") || !fs::exists(one + "/NXDrop/Saves")) { std::cout << "  nothing on the drive\n"; s.faults++; }
+        s.press(Right); s.press(A); s.wait(0.2);
+        s.shot("drive-games-in-files");
+        s.press(X); s.press(Up); s.press(Up);
+        s.shot("drive-folder-menu");
+        s.press(A); s.wait(0.3);
+        s.shot("drive-ejected");
+        s.press(A);
+        s.core.volumes.unplug("b"); s.wait(0.3);
+        s.shot("drive-gone");
+        s.press(B);
     }
 
     // Wi-Fi

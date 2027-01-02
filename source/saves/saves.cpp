@@ -150,24 +150,29 @@ void Saves::look(Row& r) {
 
 void Saves::readBackups() {
     std::vector<Backup> old = backups(), now;
-    std::vector<Entry> dirs;
-    card_.list(kDir, dirs);
-    for (const Entry& d : dirs) {
-        if (!d.dir || d.name[0] == '.') continue;
-        std::vector<Entry> files;
-        const std::string dir = joinPath(kDir, d.name);
-        card_.list(dir, files);
-        for (const Entry& f : files) {
-            if (f.dir || !endsWith(f.name, ".zip")) continue;
-            Backup b;
-            b.path = joinPath(dir, f.name);
-            b.bytes = f.size;
-            const auto same = std::find_if(old.begin(), old.end(), [&](const Backup& o) { return o.path == b.path && o.bytes == b.bytes; });
-            if (same != old.end()) { now.push_back(*same); continue; }
-            std::unique_ptr<RawFile> file;
-            ZipReader z;
-            if (card_.open(b.path, false, file) != Err::Ok || z.open(*file) != Err::Ok || !b.note.parse(z.comment())) continue;
-            now.push_back(std::move(b));
+    std::vector<std::string> from = {""};
+    if (places) for (std::string& p : places()) from.push_back(std::move(p));
+    for (const std::string& place : from) {
+        const std::string root = dirOn(place);
+        std::vector<Entry> dirs;
+        card_.list(root, dirs);
+        for (const Entry& d : dirs) {
+            if (!d.dir || d.name[0] == '.') continue;
+            std::vector<Entry> files;
+            const std::string dir = joinPath(root, d.name);
+            card_.list(dir, files);
+            for (const Entry& f : files) {
+                if (f.dir || !endsWith(f.name, ".zip")) continue;
+                Backup b;
+                b.path = joinPath(dir, f.name);
+                b.bytes = f.size;
+                const auto same = std::find_if(old.begin(), old.end(), [&](const Backup& o) { return o.path == b.path && o.bytes == b.bytes; });
+                if (place.empty() && same != old.end()) { now.push_back(*same); continue; }
+                std::unique_ptr<RawFile> file;
+                ZipReader z;
+                if (card_.open(b.path, false, file) != Err::Ok || z.open(*file) != Err::Ok || !b.note.parse(z.comment())) continue;
+                now.push_back(std::move(b));
+            }
         }
     }
     std::sort(now.begin(), now.end(), [](const Backup& a, const Backup& b) { return a.note.stamp != b.note.stamp ? a.note.stamp > b.note.stamp : a.note.before != b.note.before ? a.note.before : a.path > b.path; });
@@ -186,27 +191,28 @@ Err Saves::removeBackup(const std::string& path) {
     return e;
 }
 
-void Saves::makeFolders() { for (const char* d : {"/switch", "/switch/NXDrop", kDir}) { Entry e; if (card_.stat(d, e) == Err::NotFound) card_.mkdir(d); } }
+void Saves::makeFolders(const std::string& place) { for (const std::string& d : place.empty() ? std::vector<std::string>{"/switch", "/switch/NXDrop", kDir} : std::vector<std::string>{place + "/NXDrop", dirOn(place)}) { Entry e; if (card_.stat(d, e) == Err::NotFound) card_.mkdir(d); } }
 
-std::string Saves::folderFor(u64 app, const std::string& game) {
-    makeFolders();
+std::string Saves::folderFor(u64 app, const std::string& game, const std::string& place) {
+    makeFolders(place);
+    const std::string root = dirOn(place);
     const std::string id = "[" + hex16(app) + "]";
     std::vector<Entry> dirs;
-    card_.list(kDir, dirs);
-    for (const Entry& d : dirs) if (d.dir && endsWith(d.name, id)) return joinPath(kDir, d.name);
-    const std::string n = plainName(game, 90), dir = joinPath(kDir, (n.empty() ? "Game" : n) + " " + id);
+    card_.list(root, dirs);
+    for (const Entry& d : dirs) if (d.dir && endsWith(d.name, id)) return joinPath(root, d.name);
+    const std::string n = plainName(game, 90), dir = joinPath(root, (n.empty() ? "Game" : n) + " " + id);
     card_.mkdir(dir);
     return dir;
 }
 
-std::string Saves::backupPath(const SaveNote& n) {
+std::string Saves::backupPath(const SaveNote& n, const std::string& place) {
     const std::string& s = n.stamp;
     const int h = s.size() == 15 ? atoi(s.substr(9, 2).c_str()) : 0;
     std::string who = plainName(n.user, 40);
     std::string name = (who.empty() ? "Save" : who) + (s.size() == 15 ? ", " + s.substr(0, 4) + "-" + s.substr(4, 2) + "-" + s.substr(6, 2) + ", " + std::to_string(h % 12 ? h % 12 : 12) + "." + s.substr(11, 2) + (h < 12 ? " AM" : " PM") : "");
     if (n.key.index) name += ", " + std::to_string(n.key.index);
     if (n.before) name += " (before restoring)";
-    const std::string dir = folderFor(n.key.app, n.game);
+    const std::string dir = folderFor(n.key.app, n.game, place);
     Entry e;
     std::string p = joinPath(dir, name + ".zip");
     for (int i = 2; card_.stat(p, e) == Err::Ok && i < 1000; i++) p = joinPath(dir, name + " (" + std::to_string(i) + ").zip");
@@ -228,7 +234,7 @@ SaveNote Saves::noteFor(const SaveKey& k) {
 void Saves::thinOut(const SaveKey& k) {
     readBackups();
     int n = 0;
-    for (const Backup& b : backups()) if (b.note.key == k && b.note.before && ++n > kKeepBefore) card_.removeFile(b.path);
+    for (const Backup& b : backups()) if (b.note.key == k && b.note.before && b.path.starts_with(kDir) && ++n > kKeepBefore) card_.removeFile(b.path);
 }
 
 Err Saves::packFor(const SaveKey& k, const std::string& to, std::string* why, const SaveProgress& p) {
@@ -258,8 +264,8 @@ Err Saves::putIn(const Put& what, std::string* note, const SaveProgress& p) {
     return e;
 }
 
-bool Saves::startBackup(std::vector<SaveKey> what) {
-    return start(BackUp, [this, what = std::move(what)] {
+bool Saves::startBackup(std::vector<SaveKey> what, std::string place) {
+    return start(BackUp, [this, what = std::move(what), place = std::move(place)] {
         size_t i = 0;
         for (const SaveKey& k : what) {
             if (cancel_) break;
@@ -267,12 +273,12 @@ bool Saves::startBackup(std::vector<SaveKey> what) {
             step(n.game, ++i, what.size());
             std::lock_guard u(use_);
             SaveWork w{card_, sys_, {}};
-            const std::string to = backupPath(n);
+            const std::string to = backupPath(n, place);
             const Err e = w.pack(k, n, to, true, [this](u64 d, u64 a) { std::lock_guard g(m_); view_.done = d; view_.all = a; return !cancel_; });
             if (e == Err::Cancelled) break;
             if (e == Err::NotFound && what.size() > 1) continue;                           // an empty save: nothing to keep
             result({n.game + (k.user ? ", " + n.user : ""), e == Err::Ok ? "Backed up" : w.why, e == Err::Ok, n.game});
-            if (e == Err::Full) break;
+            if (e == Err::Full || e == Err::Gone) break;
         }
     });
 }

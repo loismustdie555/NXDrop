@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
 #include "app/update.hpp"
+#include "core/volumes.hpp"
 #include "core/worker.hpp"
 #include "install/pack.hpp"
 #include "mtp/responder.hpp"
@@ -34,10 +35,11 @@ struct Settings {
 class FileJobs {
 public:
     enum Kind { Copy, Move, Delete };
+    std::atomic<bool> check{true};   // moving to another drive: compare before the original goes
     FileJobs(SdStore& sd, std::function<void(const std::string&)> changed) : sd_(sd), changed_(std::move(changed)) {}
     ~FileJobs() { cancel(); wait(); }
     bool start(Kind k, std::vector<std::string> from, std::string to);
-    struct View { bool running = false; Kind kind = Copy; std::string current, error; u64 done = 0, total = 0; int count = 0, of = 0; };
+    struct View { bool running = false; Kind kind = Copy; std::string current, error; bool checking = false; u64 done = 0, total = 0; int count = 0, of = 0; };
     View view();
     void cancel() { cancel_ = true; }
     std::string takeError();         // once, after the end
@@ -55,7 +57,8 @@ private:
 struct Core {
     Core(RawFs& fs, std::function<Err(bool toSystem, std::unique_ptr<Target>&, std::string*)> target, SaveSystem& saveSystem, SaveLink::Maker nearby, WebHost& webHost, Packer::Maker shelf);
     ~Core();
-    RawFs& fs;
+    RawFs& fs;                       // only the SD card
+    Volumes volumes;                 // the SD card and the USB drives
     Settings settings;
     Hub hub;
     Checker checker;
@@ -66,6 +69,7 @@ struct Core {
     Saves saves;
     SaveLink link;
     SaveStore saveDrive;
+    std::vector<std::unique_ptr<VolumeStore>> usbDrives;     // for the page in the browser
     WebHost& webHost;
     WebServer web;
     Updater update;
@@ -79,6 +83,8 @@ struct Core {
     std::atomic<u64> sdFree{0}, sdTotal{0};   // measured in the background: a large card can take seconds
 
     void apply();                    // settings -> parts
+    void stopFiles();                // ends whatever still reads or writes files
+    void measureNow();               // the free space, soon
     void changed(const std::string& dir);     // something in this folder changed on the console: tell the PC
     void beforeLink(bool direct);    // saves go to another console: local wireless and Wi-Fi can't work at the same time
     void afterLink();
@@ -89,7 +95,7 @@ struct Core {
 private:
     std::mutex spaceMutex_;
     std::condition_variable spaceCv_;
-    bool stop_ = false;
+    bool stop_ = false, soon_ = false;
     std::thread space_, guard_;
     std::mutex guardMutex_;
     std::string blockError_;

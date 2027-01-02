@@ -16,13 +16,19 @@ build/saves: saves_test.cpp $(SRC) $(HDR) $(QR)
 build/pack: pack_test.cpp $(SRC) $(HDR) $(QR)
 	@mkdir -p build
 	g++ $(FLAGS) $(SAN) -o $@ pack_test.cpp $(SRC) $(QR) -lz -lzstd -lpthread
-check: build/tests build/saves build/pack
+build/drives: drives_test.cpp $(SRC) $(CORE) $(HDR) $(QR)
+	@mkdir -p build
+	g++ $(FLAGS) $(SAN) -o $@ drives_test.cpp $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread
+check: build/tests build/saves build/pack build/drives
 	./build/tests
 	./build/saves
 	./build/pack
+	./build/drives
 sanitize:
 	@mkdir -p build
 	g++ $(FLAGS) -fsanitize=address,undefined -o build/tests-asan tests.cpp $(NX) $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread && ./build/tests-asan
+	g++ $(FLAGS) -fsanitize=address,undefined -o build/drives-asan drives_test.cpp $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread && ./build/drives-asan
+	g++ $(FLAGS) -fsanitize=thread -o build/drives-tsan drives_test.cpp $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread && ./build/drives-tsan
 	g++ $(FLAGS) -fsanitize=thread -o build/tests-tsan tests.cpp $(NX) $(SRC) $(CORE) $(QR) -lz -lzstd -lpthread && ./build/tests-tsan
 .PHONY: check sanitize
 APP := $(wildcard ../source/app/*.cpp ../source/ui/*.cpp)

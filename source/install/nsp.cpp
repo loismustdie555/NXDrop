@@ -5,6 +5,7 @@
 #include "core/lang.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
+#include "core/volumes.hpp"
 #include "core/worker.hpp"
 #include <algorithm>
 #include <cstring>
@@ -526,7 +527,7 @@ bool Installer::question(Question* q, size_t* waiting) {
         else if (!first && i.step == Item::Look) return false;                            // keep the order
     }
     if (!first) return false;
-    if (q->id != first->id) *q = {first->id, !first->path.empty(), first->file, first->info};
+    if (q->id != first->id) { const bool drive = Volumes::slotOf(first->path) != 0; *q = {first->id, !first->path.empty() && !drive, first->file, first->info, drive}; }
     *waiting = n;
     return true;
 }
@@ -555,7 +556,7 @@ void Installer::answer(u32 id, Answer a, bool forAll) {
 
 void Installer::start(Item& i, Answer a) {
     i.step = Item::Go;
-    i.deleteAfter = a == Answer::InstallAndDelete && !i.path.empty();
+    i.deleteAfter = a == Answer::InstallAndDelete && !i.path.empty() && !Volumes::slotOf(i.path);
     if (!i.job) i.job = hub_.begin(JobKind::Install, i.info.name.empty() ? i.file : i.info.name, parentPath(i.path), i.info.size);
     else hub_.amend(i.job, JobState::Finishing, "Installing");
 }

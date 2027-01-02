@@ -14,6 +14,72 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 
 
 ==============================================================================
+libusbhsfs
+==============================================================================
+
+Copyright (c) 2020-2025, DarkMatterCore <pabloacurielz@gmail.com>.
+Copyright (c) 2020-2021, XorTroll.
+Copyright (c) 2020-2021, Rhys Koedijk.
+
+Built with BUILD_TYPE=GPL: GNU General Public License, version 2 or (at your option) any later version. The text of version 2 is in the file LICENSE.
+Source: https://github.com/DarkMatterCore/libusbhsfs, commit 3b897ed6a79c910aa3f13693f17b80afb802b3b5, unchanged
+
+
+==============================================================================
+FatFs, in libusbhsfs
+==============================================================================
+
+FatFs - Generic FAT Filesystem Module  R0.16 w/patch 1
+-----------------------------------------------------------------------------
+
+Copyright (C) 2025, ChaN, all right reserved.
+
+FatFs module is an open source software. Redistribution and use of FatFs in
+source and binary forms, with or without modification, are permitted provided
+that the following condition is met:
+
+1. Redistributions of source code must retain the above copyright notice,
+this condition and the following disclaimer.
+
+This software is provided by the copyright holder and contributors "AS IS"
+and any warranties related to this software are DISCLAIMED.
+The copyright owner or contributors be NOT LIABLE for any damages caused
+by use of this software.
+
+----------------------------------------------------------------------------
+
+
+==============================================================================
+NTFS-3G
+==============================================================================
+
+Copyright (c) 2000-2010 Anton Altaparmakov, 2002-2015 Szabolcs Szakacsits, 2006-2022 Jean-Pierre Andre, Yura Pakhuchiy, Erik Larsson, Tuxera Inc. and others.
+
+GNU General Public License, version 2 or (at your option) any later version. The text of version 2 is in the file LICENSE.
+Source: https://github.com/tuxera/ntfs-3g, with the changes of devkitPro: https://github.com/devkitPro/pacman-packages/tree/master/switch/ntfs-3g
+
+
+==============================================================================
+lwext4
+==============================================================================
+
+Copyright (c) 2013-2017 Grzegorz Kostka (kostka.grzegorz@gmail.com)
+Copyright (c) 2015 Kaho Ng
+Parts: Copyright (c) 2011, 2012 Martin Sucha, Frantisek Princ, Vojtech Horky (HelenOS)
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+- Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+- The name of the author may not be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The parts for extents and extended attributes: GNU General Public License, version 2 (file LICENSE).
+Source: https://github.com/gkostka/lwext4, with the changes of devkitPro: https://github.com/devkitPro/pacman-packages/tree/master/switch/lwext4
+
+
+==============================================================================
 curl
 ==============================================================================
 

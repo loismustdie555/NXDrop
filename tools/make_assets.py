@@ -9,7 +9,7 @@ here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = os.pat
 icons = """usb folder settings info file file-text file-archive file-image file-music file-video-camera package gamepad-2 check x
 circle-check circle-x triangle-alert monitor download upload hard-drive chevron-right shield-check loader-circle folder-plus trash-2 copy
 scissors clipboard-paste pencil rocket clock package-plus ban circle-help shield-alert smartphone
-archive archive-restore radio-tower send user-round users history wifi save arrow-left-right""".split()
+archive archive-restore radio-tower send user-round users history wifi save arrow-left-right eject""".split()
 os.makedirs(out + '/icons', exist_ok=True)
 def png(svg, w, h): return subprocess.run(['rsvg-convert', '-w', str(w), '-h', str(h)], input=svg.encode(), capture_output=True, check=True).stdout
 for n in icons:

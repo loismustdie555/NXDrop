@@ -26,6 +26,8 @@ Install title files, always with a question first. Back up and restore the saves
 | **Asks before installing** | **Saves** | **Files, in the dark theme** |
 | <img src="media/games.png" alt="Back Up Games: the game card in the slot and the installed games"> | <img src="media/game-file.png" alt="What goes into the backup: game, update, add-ons, and NSP or XCI"> | <img src="media/language.png" alt="The same box in Japanese"> |
 | **Back up your own games** | **With update and DLC** | **13 languages** |
+| <img src="media/drive.png" alt="Files: two USB drives above the folders of the SD card"> | <img src="media/drive-games.png" alt="A game backup that goes to a USB stick"> | <img src="media/drive-saves.png" alt="The question where a backup of saves goes: SD card or a USB drive"> |
+| **USB sticks and hard disks** | **Game backups straight onto them** | **Saves, too** |
 
 ## What it does
 
@@ -37,6 +39,7 @@ Install title files, always with a question first. Back up and restore the saves
 | **Saves** | Back up one or all, restore, and swap them with a second console or an emulator. Before a save is replaced, the old one is backed up |
 | **Game backups** | A private NSP or XCI backup of a game you own: from the game card in the slot, or installed. Its update and add-ons (DLC) go into the same file unless you untick them. [For you alone, never to share](#your-own-games-only-never-share) |
 | **Files** | Copy, move, rename and delete on the console itself. System folders are protected |
+| **USB drives** | A stick or hard disk at the dock, or with a USB-C adapter at the console itself: install from it, copy in both directions, back up games and saves onto it |
 | **Nintendo's servers** | One button adds them to Atmosphère's block list, and NXDrop checks that it worked |
 | **Updates** | NXDrop looks for a new version, asks, and updates itself. The version before stays on the SD card, to go back to |
 | **Languages** | 13, taken from the console by itself |
@@ -74,10 +77,24 @@ NXDrop looks once a day, and only if the console is on Wi-Fi already. It asks no
 2. Open the address you see there in a browser on the same Wi-Fi, or scan the code with a phone.
 3. Say **Allow** on the console. Both show the same number.
 
+**With a USB stick or hard disk**
+1. Plug it into the dock, or into the console with a USB-C adapter (OTG). It must be formatted as exFAT, FAT32, NTFS or EXT.
+2. It shows up at the top of **Files** by itself, and on the page in the browser. Open it with A.
+3. Before you pull it out: **Files**, **X**, **Eject**.
+
+| You want to | Do this |
+|---|---|
+| **install from it** | open the file in **Files**. Nothing is copied to the SD card first, and the file stays on the drive |
+| **copy or move files** | **X > Copy** or **Move**, go to the other place, **X** again |
+| **back up a game onto it** | **Back Up Games**, and there **Goes to** |
+| **back up saves onto it** | **Back Up** asks where. Backups on the drive can be restored like all others |
+
+FAT32 can't hold files over 4 GB: for games, exFAT is better. The console has one port, so the PC cable and a drive can't be used at the same time. Wi-Fi works with both.
+
 **Back up a game you own**
 1. Put in your game card, or install your game. Open the page **Back Up Games** and choose it.
 2. Everything is ticked: the game, its update and its add-ons. Untick what you don't want, then **Back Up**.
-3. The backup is in `switch/NXDrop/Games` on the SD card. Copy it to your PC with the cable or over Wi-Fi.
+3. The backup is in `switch/NXDrop/Games` on the SD card. Copy it to your PC with the cable or over Wi-Fi. On a USB drive it is in `NXDrop/Games`.
 
 | What you may see | Why |
 |---|---|
@@ -100,12 +117,13 @@ NXDrop looks once a day, and only if the console is on Wi-Fi already. It asks no
 
 ## Help wanted
 
-NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing, restoring saves and backing up games (installed ones and a game card) work there. **Some things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
+NXDrop runs on a Switch Lite with firmware 22.1.0 and Atmosphère 1.11.1. USB, Wi-Fi, installing, restoring saves, backing up games (installed ones and a game card), a USB drive and going back to the version before work there. **Some things could not be tried out yet. If you can, please [tell me how it went](../../issues/new?template=test.yml), also when it just works:**
 
 | What | You need |
 |---|---|
 | **Saves between the Switch and an emulator,** with the small Windows program `NXDrop Saves` | a Windows PC with an emulator that has a save of the same game |
-| **Updating and going back** (new in 0.3.7; looking for updates works on the Switch Lite, the rest was only tried in an emulator) | 0.3.7 or newer, and a new version to come. Did the update work, and does **Go Back** work afterwards? |
+| **Updating** (going back works on the Switch Lite, the update itself was only tried in an emulator) | 0.3.7 or newer, and a newer version on this page. Did the update work? |
+| **More USB drives, and the dock** (new in 0.3.8) | a USB stick or hard disk, and a dock or a USB-C adapter. It works on the Switch Lite, which can't use a dock. Which drive, which format, dock or adapter? Start with one that holds nothing important |
 | **Saves from console to console** | two modified consoles |
 | **Game backups on other models and firmware** | a modified console that isn't a Switch Lite with 22.1.0, and a game you own. Does your backup install again on your console? Only tell me how it went, **never send the backup** |
 | **Translations** | to speak one of the languages well. They were written by Claude, and no native speaker has read them. [How to correct one](#languages) |
@@ -164,6 +182,7 @@ Made by **[Loismustdie555](https://github.com/Loismustdie555)** (LMD555) with [C
 | [J-D-K, JKSV](https://github.com/J-D-K/JKSV) and [BernardoGiordano, Checkpoint](https://github.com/BernardoGiordano/Checkpoint) | how saves work |
 | [NH Discord Server, Switch Guide](https://github.com/nh-server/switch-guide) and [90DNS](https://gitlab.com/a/90dns) | which servers to block |
 | [nicoboss and blawar, nsz](https://github.com/nicoboss/nsz) | the formats NSZ and XCZ |
+| [DarkMatterCore](https://github.com/DarkMatterCore/libusbhsfs), [XorTroll](https://github.com/XorTroll) and [Rhys Koedijk](https://github.com/rhyskoedijk), libusbhsfs | USB drives: all of it, from the port to the files |
 | [switchbrew](https://github.com/switchbrew/libnx) and [devkitPro](https://devkitpro.org) | everything that homebrew on the Switch stands on |
 
 All the others, and what exactly comes from whom: **[CREDITS.md](CREDITS.md)**.

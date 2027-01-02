@@ -4,7 +4,17 @@ Something with this name is already there
 Not enough free space
 Protected system folder (see Settings)
 This kind of file can't be installed
-The name can't be used on the SD card
+This name can't be used
+The USB drive isn't connected any more
+The USB drive reported an error
+This drive is FAT32 and can't hold files over 4 GB. Format it as exFAT on a PC
+This USB drive can only be read
+Damaged on the USB drive. Copy it again.
+The USB drive is full. The backup needs {}
+Needs {}, but the USB drive has only {} free
+Writing to the USB drive failed
+The USB drive didn't keep the file as it was written. It was deleted again
+The backup is not the same as the save. The USB drive may be faulty
 The file is too large
 In use by something else
 The file is damaged

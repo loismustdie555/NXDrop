@@ -151,6 +151,7 @@ struct Question {
     bool onCard = false;                        // the file lies on the SD card (then it can also be kept)
     std::string file;                           // its name
     TitleInfo info;
+    bool onDrive = false;                       // it lies on a USB drive: NXDrop never deletes it there by itself
 };
 enum class Answer { Install, InstallAndDelete, No };
 

@@ -15,6 +15,7 @@ It stands on the work of many wonderful creators. Please visit them, try what th
 |---|---|---|
 | `Code in here` | [Atmosphère-NX](https://github.com/Atmosphere-NX/Atmosphere), liamwhite (haze) | descriptions of the USB device and the requests Windows uses; two public numbers for reading the start of a title's parts |
 | `Code in here` | [ppkantorski](https://github.com/ppkantorski/sys-haze) and masagrator, sys-haze | events and dates over USB |
+| `Built with` | [DarkMatterCore, libusbhsfs](https://github.com/DarkMatterCore/libusbhsfs), with [XorTroll](https://github.com/XorTroll) and [Rhys Koedijk](https://github.com/rhyskoedijk) | USB drives. Inside it: [ChaN, FatFs](http://elm-chan.org/fsw/ff/) (FAT and exFAT), [Tuxera and contributors, NTFS-3G](https://github.com/tuxera/ntfs-3g), [Grzegorz Kostka and contributors, lwext4](https://github.com/gkostka/lwext4) |
 | `Read for facts` | [ITotalJustice, libhaze](https://github.com/ITotalJustice/libhaze) and [sphaira](https://github.com/ITotalJustice/sphaira) | USB on the console, order of the steps when installing, the web port, how to ask for a common ticket |
 | `Read for facts` | [XorTroll, Goldleaf](https://github.com/XorTroll/Goldleaf) | order of the steps when installing |
 | `Read for facts` | [robzilla10001, GarageNX](https://github.com/robzilla10001/GarageNX) and [digdat0, HaulNX](https://github.com/digdat0/HaulNX) | what others do over USB |

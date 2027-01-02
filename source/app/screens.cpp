@@ -78,6 +78,15 @@ void Screens::frame(const Input& in) {
     hints_.clear();
     if (tap_) for (const auto& [r, b] : oldHints_) if (r.has(tapX_, tapY_)) { now_ |= b; tap_ = false; break; }
 
+    if (!firstAt_) firstAt_ = t_;
+    drives_ = c_.volumes.all();
+    if (const u32 g = c_.volumes.generation(); g != drivesSeen_) {
+        drivesSeen_ = g;
+        std::erase_if(clip_, [&](const std::string& p) { return Volumes::slotOf(p) && !driveAt(p); });
+        c_.saves.reload();
+        if (!dir_.empty()) reload();
+    }
+
     // Which layer is on top? Only that one gets the buttons.
     size_t waiting = 0;
     const FileJobs::View work = c_.jobs->view();
@@ -91,7 +100,7 @@ void Screens::frame(const Input& in) {
         std::erase_if(dialogs_, [&](const Dialog& d) { return d.tag == askedFor_; });
         askedFor_ = 0;
     }
-    if (dialogs_.empty() && !menu_ && !work.running) { wifiNews(); if (dialogs_.empty()) saveNews(); }
+    if (dialogs_.empty() && !menu_ && !work.running) { wifiNews(); if (dialogs_.empty()) saveNews(); if (dialogs_.empty()) driveNews(); }
     if (dialogs_.empty() && !menu_ && !work.running && !saveBusy() && !linkOn() && c_.packer.view().step == Packer::Off && !c_.installer.working()) {
         Question other;
         if (Updater::View v; !c_.installer.question(&other, &waiting) && c_.update.takeNews(&v)) updateNews(v);
@@ -233,11 +242,13 @@ void Screens::sidebar(bool active) {
 
 void Screens::footer() {
     g_.rect({30, kFoot, W - 60, 1}, l_.text);
-    const u64 total = c_.sdTotal;
+    u64 total = c_.sdTotal, free = c_.sdFree;
+    Volume v;
+    const bool drive = page_ == Files && driveAt(dir_, &v);
+    if (drive) { total = v.total; free = v.free; }
     if (!total) return;
-    const u64 free = c_.sdFree;
-    g_.icon("hard-drive", 76, kFoot + 36, 24, l_.dim);
-    g_.fit(trf("{} free on the SD Card", sizeText(free)), 98, kFoot + 36, 20, free < (1ull << 30) ? l_.bad : l_.dim, Align::Left, std::min(kSide + 40, hintX_) - 98);
+    g_.icon(drive ? "usb" : "hard-drive", 76, kFoot + 36, 24, l_.dim);
+    g_.fit(drive ? trf("{} free on {}", sizeText(free), v.name) : trf("{} free on the SD Card", sizeText(free)), 98, kFoot + 36, 20, free < (1ull << 30) ? l_.bad : l_.dim, Align::Left, std::min(kSide + 40, hintX_) - 98);
 }
 
 void Screens::hint(const char* b, const std::string& text, u32 press) {
@@ -422,6 +433,7 @@ void Screens::openFolder(const std::string& p, const std::string& select) {
     std::vector<Entry> now;
     Err e = c_.sd.list(p, now);
     std::string path = p;
+    if (e == Err::Gone) { path = "/"; now.clear(); e = c_.sd.list(path, now); }      // the drive was pulled out
     while (e == Err::NotFound && path != "/") {                     // it was deleted: go up to what is still there
         path = parentPath(path);
         now.clear();
@@ -432,6 +444,8 @@ void Screens::openFolder(const std::string& p, const std::string& select) {
         const std::string x = lower(a.name), y = lower(b.name);
         return x != y ? x < y : a.name < b.name;
     });
+    // The USB drives stand above everything on the SD card.
+    if (path == "/") { std::vector<Entry> top; for (const Volume& v : c_.volumes.all()) top.push_back({v.path().substr(1), true, 0}); now.insert(now.begin(), top.begin(), top.end()); }
     std::vector<std::string> marks;
     if (path == dir_) for (size_t i = 0; i < list_.size(); i++) if (marked_[i]) marks.push_back(list_[i].name);
     const bool same = path == dir_;
@@ -451,7 +465,7 @@ void Screens::openFolder(const std::string& p, const std::string& select) {
 std::vector<std::string> Screens::chosen() {
     std::vector<std::string> r;
     for (size_t i = 0; i < list_.size(); i++) if (marked_[i]) r.push_back(joinPath(dir_, list_[i].name));
-    if (r.empty() && cur_ < int(list_.size())) r.push_back(joinPath(dir_, list_[size_t(cur_)].name));
+    if (r.empty() && cur_ < int(list_.size()) && !isDriveRow(size_t(cur_))) r.push_back(joinPath(dir_, list_[size_t(cur_)].name));
     return r;
 }
 
@@ -462,6 +476,7 @@ void Screens::activate(int i) {
     const std::string p = joinPath(dir_, e.name);
     if (e.dir) { lastIn_[dir_] = e.name; openFolder(p, lastIn_[p]); }
     else if (isTitleFile(e.name)) c_.installer.askAboutFile(p);
+    else if (endsWith(e.name, ".nro") && driveAt(p)) message(tr("Programs start only from the SD card"), tr("Copy this file to the SD card first."));
     else if (endsWith(e.name, ".nro")) {
         Dialog d;
         d.title = tr("Start this program?");
@@ -475,11 +490,13 @@ void Screens::activate(int i) {
 void Screens::details() {
     if (cur_ >= int(list_.size())) return;
     const Entry e = list_[size_t(cur_)];
-    const std::string p = joinPath(dir_, e.name), d = c_.sd.date(p);
+    const std::string p = joinPath(dir_, e.name);
+    if (Volume v; isDriveRow(size_t(cur_)) && driveAt(p, &v)) return message(v.name, trf("Format: {}", v.format) + (v.total ? "\n" + trf("Size: {}", sizeText(v.total)) + "\n" + trf("Free: {}", sizeText(v.free)) : "") + (v.readOnly ? "\n" + trText(errText(Err::ReadOnly)) : ""));
+    const std::string d = c_.sd.date(p);
     std::string t = e.name + "\n";
     if (!e.dir) t += trf("Size: {}", sizeText(e.size)) + "\n";
     if (d.size() == 15) t += trf("Changed: {}", dateText(d, true)) + "\n";
-    t += trf("In: {}", tr("SD Card") + (dir_ == "/" ? "" : dir_));
+    t += trf("In: {}", placeText(dir_));
     message(e.dir ? tr("Folder") : tr("File"), t);
 }
 
@@ -516,6 +533,15 @@ void Screens::newFolder() {
 
 void Screens::fileMenu() {
     auto m = std::make_unique<Menu>();
+    Volume v;
+    if (!list_.empty() && std::none_of(marked_.begin(), marked_.end(), [](bool b) { return b; }) && isDriveRow(size_t(cur_)) && driveAt("/" + list_[size_t(cur_)].name, &v)) {
+        m->title = v.name;
+        m->items.push_back({"folder", tr("Open"), [this] { activate(cur_); }, false});
+        m->items.push_back({"eject", tr("Eject"), [this, v] { eject(v); }, false});
+        m->items.push_back({"info", tr("Details"), [this] { details(); }, false});
+        menu_ = std::move(m);
+        return;
+    }
     const auto what = chosen();
     const size_t marks = size_t(std::count(marked_.begin(), marked_.end(), true));
     const bool one = !list_.empty() && marks <= 1;
@@ -539,7 +565,9 @@ void Screens::fileMenu() {
     if (one && !list_.empty()) add("pencil", tr("Rename"), [this] { rename(); });
     add("folder-plus", tr("New Folder"), [this] { newFolder(); });
     if (one && !list_.empty()) add("info", tr("Details"), [this] { details(); });
-    if (!list_.empty()) add("check", marks == list_.size() ? tr("Select Nothing") : tr("Select All"), [this, marks] { marked_.assign(list_.size(), marks != list_.size()); });
+    if (!list_.empty()) add("check", marks && marks == size_t(std::count_if(list_.begin(), list_.end(), [&](const Entry& e) { return dir_ != "/" || !Volumes::isDrive("/" + e.name); })) ? tr("Select Nothing") : tr("Select All"), [this, marks] { marked_.assign(list_.size(), marks != list_.size()); for (size_t i = 0; i < list_.size(); i++) if (isDriveRow(i)) marked_[i] = false; });
+    if (driveAt(dir_, &v)) add("eject", tr("Eject"), [this, v] { eject(v); });
+    else if (drives_.empty() && dir_ == "/") add("usb", tr("Use a USB Drive"), [this] { driveHelp(); });
     if (!what.empty()) add("trash-2", tr("Delete"), [this] { askDelete(); }, true);
     menu_ = std::move(m);
 }
@@ -547,8 +575,8 @@ void Screens::fileMenu() {
 void Screens::filesPage(Rect r, bool active) {
     // Files that came over the cable show up by themselves.
     if (const u32 done = c_.hub.view(0).filesDone; done != filesSeen_ && t_ - reloadedAt_ > 1) { filesSeen_ = done; reloadedAt_ = t_; reload(); }
-    g_.icon("hard-drive", r.x + 14, r.y + 14, 24, l_.dim);
-    std::string where = tr("SD Card") + (dir_ == "/" ? "" : dir_);
+    g_.icon(Volumes::slotOf(dir_) ? "usb" : "hard-drive", r.x + 14, r.y + 14, 24, l_.dim);
+    std::string where = placeText(dir_);
     for (size_t i = 0; (i = where.find('/', i)) != std::string::npos; i += 5) where.replace(i, 1, "  >  ");
     while (g_.textWidth(where, 20) > r.w - 40 && where.find("  >  ", 12) != std::string::npos) where = "...  >  " + where.substr(where.find("  >  ", 8) + 5);   // the end matters most
     g_.fit(where, r.x + 36, r.y + 14, 20, l_.dim, Align::Left, r.w - 40);
@@ -565,7 +593,7 @@ void Screens::filesPage(Rect r, bool active) {
         if (hit(plat::R) && n) cur_ = std::min(n - 1, cur_ + page);
         if (now_ && n) scroll_ = std::clamp(scroll_, std::max(0.f, kRow * float(cur_ + 1) - list.h + 8), kRow * float(cur_));
         if (hit(plat::A)) activate(cur_);
-        else if (hit(plat::Y) && n) { marked_[size_t(cur_)] = !marked_[size_t(cur_)]; if (cur_ + 1 < n) cur_++; }
+        else if (hit(plat::Y) && n) { marked_[size_t(cur_)] = !marked_[size_t(cur_)] && !isDriveRow(size_t(cur_)); if (cur_ + 1 < n) cur_++; }
         else if (hit(plat::X)) fileMenu();
         else if (hit(plat::Left)) inside_ = false;
         else if (hit(plat::B)) {
@@ -590,12 +618,15 @@ void Screens::filesPage(Rect r, bool active) {
         const float y = q.y + kRow / 2;
         if (marked_[size_t(i)]) g_.round({q.x + 2, q.y + 2, q.w - 4, q.h - 4}, 6, l_.accent.fade(l_.dark ? 0.18f : 0.12f));
         if (marked_[size_t(i)]) { g_.round({q.x + 14, y - 14, 28, 28}, 14, l_.accent); g_.icon("check", q.x + 28, y, 20, l_.dark ? Color{20, 20, 20} : Color{255, 255, 255}); }
-        else g_.icon(iconFor(e), q.x + 28, y, 28, e.dir ? l_.accent : l_.dim);
+        else g_.icon(isDriveRow(size_t(i)) ? "usb" : iconFor(e), q.x + 28, y, 28, e.dir ? l_.accent : l_.dim);
         float w = q.w - 74;
+        Volume v;
+        const bool drive = isDriveRow(size_t(i)) && driveAt("/" + e.name, &v);
+        if (drive && v.total) w -= g_.fit(trf("{} free", sizeText(v.free)), q.x + q.w - 46, y, 18, l_.dim, Align::Right, 240) + 50;
         if (!e.dir) w -= g_.text(sizeText(e.size), q.x + q.w - 16, y, 18, l_.dim, Align::Right) + 30;
         else g_.icon("chevron-right", q.x + q.w - 26, y, 22, l_.dim);
         const bool cut = clipCut_ && std::find(clip_.begin(), clip_.end(), joinPath(dir_, e.name)) != clip_.end();
-        g_.text(e.name, q.x + 58, y, 21, cut ? l_.dim : l_.text, Align::Left, w);
+        g_.text(drive ? tr(v.name.c_str()) : e.name, q.x + 58, y, 21, cut ? l_.dim : l_.text, Align::Left, w);
         g_.rect({q.x + 58, q.y + q.h - 1, q.w - 58, 1}, l_.line.fade(0.7f));
         if (active && i == cur_) focusRing({q.x + 4, q.y + 4, q.w - 8, q.h - 9});
     }
@@ -605,7 +636,8 @@ void Screens::filesPage(Rect r, bool active) {
         const int i = int((tapY_ - list.y - 2 + scroll_) / kRow);
         if (i >= 0 && i < int(list_.size())) {
             inside_ = true;
-            if (tapX_ < list.x + 52) { marked_[size_t(i)] = !marked_[size_t(i)]; cur_ = i; }      // on its icon: select
+            if (isDriveRow(size_t(i))) activate(i);
+            else if (tapX_ < list.x + 52) { marked_[size_t(i)] = !marked_[size_t(i)]; cur_ = i; }      // on its icon: select
             else if (marks) { marked_[size_t(i)] = !marked_[size_t(i)]; cur_ = i; }
             else activate(i);
         }
@@ -614,7 +646,7 @@ void Screens::filesPage(Rect r, bool active) {
         if (cur_ < int(list_.size())) hint("A", list_[size_t(cur_)].dir ? tr("Open") : isTitleFile(list_[size_t(cur_)].name) ? tr("Install") : endsWith(list_[size_t(cur_)].name, ".nro") ? tr("Start") : tr("Details"), plat::A);
         hint("B", marks ? tr("Select Nothing") : tr("Back"), plat::B);
         hint("X", tr("Options"), plat::X);
-        if (n) hint("Y", tr("Select"), plat::Y);
+        if (n && (cur_ >= int(list_.size()) || !isDriveRow(size_t(cur_)))) hint("Y", tr("Select"), plat::Y);
     }
 }
 
@@ -731,7 +763,7 @@ void Screens::aboutPage(Rect r, bool active) {
         {tr("Made by"), tr("Loismustdie555, built with Claude")},
         {tr("USB part learned from"), trf("{} by {}", "Atmosphere haze", "liamwhite") + ", sys-haze"},
         {tr("In the spirit of"), trf("{} by {}", "3dsDL", "ankushKun")},
-        {tr("Built with"), "devkitPro, libnx, SDL2, FreeType, curl, zlib, Zstandard, Nayuki QR"},
+        {tr("Built with"), "devkitPro, libnx, SDL2, FreeType, curl, zlib, Zstandard, libusbhsfs, Nayuki QR"},
         {tr("Icons and spare font"), "Lucide, Inter"},
         {tr("Licence"), tr("GNU GPL version 2. The source comes with every version")},
         {tr("This console"), trf("System version {}", plat::systemVersion())},
@@ -829,14 +861,15 @@ void Screens::workBox() {
     const float w = 700;
     const Rect b{(W - w) / 2, 220, w, 280};
     g_.round(b, 10, l_.box);
-    const std::string what = v.kind == FileJobs::Copy ? tr("Copying...") : v.kind == FileJobs::Move ? tr("Moving...") : tr("Deleting...");
+    const bool bytes = v.total && v.kind != FileJobs::Delete;
+    const std::string what = v.checking ? tr("Checking...") : v.kind == FileJobs::Copy ? tr("Copying...") : v.kind == FileJobs::Move ? tr("Moving...") : tr("Deleting...");
     g_.fit(what, b.x + w / 2, b.y + 48, 26, l_.text, Align::Center, w - 60);
     g_.text(v.current, b.x + w / 2, b.y + 92, 20, l_.dim, Align::Center, w - 90);
     const Rect bar{b.x + 50, b.y + 126, w - 100, 10};
     g_.round(bar, 5, l_.bar);
-    const float f = v.kind == FileJobs::Copy ? (v.total ? float(double(v.done) / double(v.total)) : 0) : v.of ? float(v.count - 1) / float(v.of) : 0;
+    const float f = bytes || v.kind == FileJobs::Copy ? (v.total ? float(double(v.done) / double(v.total)) : 0) : v.of ? float(v.count - 1) / float(v.of) : 0;
     if (f > 0) g_.round({bar.x, bar.y, std::max(10.f, bar.w * std::min(1.f, f)), bar.h}, 5, l_.accent);
-    if (v.kind == FileJobs::Copy && v.total) g_.fit(trf("{} of {}", sizeText(v.done), sizeText(v.total)), b.x + w / 2, b.y + 162, 18, l_.dim, Align::Center);
+    if (bytes) g_.fit(trf("{} of {}", sizeText(v.done), sizeText(v.total)), b.x + w / 2, b.y + 162, 18, l_.dim, Align::Center);
     else if (v.of > 1) g_.fit(trf("{} of {}", v.count, v.of), b.x + w / 2, b.y + 162, 18, l_.dim, Align::Center);
     std::vector<Button> cancel(1);
     cancel[0].text = tr("Cancel");
@@ -915,11 +948,11 @@ void Screens::questionBox(size_t more) {
     facts.push_back({tr("Goes to"), c_.settings.toSystemMemory ? tr("System Memory") : tr("SD Card")});
     if (!t.name.empty()) facts.push_back({tr("File"), q_.file});
     const bool note = !t.installed.empty();
-    const float extra = q_.onCard ? 34 : 0;
+    const float extra = q_.onCard || q_.onDrive ? 34 : 0;
     const float w = 820, h = 148 + 34 * float(facts.size()) + (note ? 36 : 0) + extra + (more ? 50 : 0) + 96 + 22;
     const Rect b{(W - w) / 2, (H - h) / 2, w, h};
     g_.round(b, 10, l_.box);
-    g_.fit(q_.onCard ? tr("Install this file?") : tr("Install this title?"), b.x + w / 2, b.y + 42, 25, l_.text, Align::Center, w - 60);
+    g_.fit(q_.onCard || q_.onDrive ? tr("Install this file?") : tr("Install this title?"), b.x + w / 2, b.y + 42, 25, l_.text, Align::Center, w - 60);
     g_.rect({b.x + 30, b.y + 76, w - 60, 1}, l_.text.fade(0.18f));
     const Rect pic{b.x + 40, b.y + 102, 168, 168};
     if (qIcon_) g_.image(qIcon_, pic);
@@ -937,7 +970,7 @@ void Screens::questionBox(size_t more) {
     }
     y = std::max(y, pic.y + pic.h + 26);
     if (note) { g_.icon("info", b.x + 54, y + 4, 22, l_.warn); g_.fit(trText(t.installed), b.x + 74, y + 4, 19, l_.warn, Align::Left, w - 110); }
-    if (q_.onCard) g_.fit(tr("Only the copy on this SD card is deleted, never the one on your PC."), b.x + w / 2, b.y + h - 72 - (more ? 56 : 0) - 22, 17, l_.dim, Align::Center, w - 60);
+    if (q_.onCard || q_.onDrive) g_.fit(q_.onDrive ? tr("The file stays on the USB drive.") : tr("Only the copy on this SD card is deleted, never the one on your PC."), b.x + w / 2, b.y + h - 72 - (more ? 56 : 0) - 22, 17, l_.dim, Align::Center, w - 60);
     if (more) {
         const Rect all{b.x + 40, b.y + h - 72 - 56, w - 80, 44};
         const Rect tick{all.x + 4, all.y + 9, 26, 26};

@@ -48,6 +48,20 @@ NXDrop never connects the console to a Wi-Fi. On the internet it contacts only G
 
 **Nintendo's servers.** The page shows whether they are blocked. NXDrop finds out by asking the console's own name service for twelve of Nintendo's names; that works in flight mode, too. "Block" adds the list of the NH Switch Guide to `atmosphere/hosts/sysmmc.txt` or `emummc.txt` (an existing file is kept as `.before-nxdrop`), has Atmosphere read it again, and checks. From firmware 23 on Atmosphere must be 1.12.1 or newer, otherwise newer system programs get around the list; NXDrop says so.
 
+## USB drives
+NXDrop reads and writes drives through libusbhsfs by DarkMatterCore. To the rest of the program a drive is a folder beside the SD card, so everything that works with files works with it, by the same rules.
+| Question | Answer |
+|---|---|
+| Which drives? | sticks, hard disks and card readers, with FAT12, FAT16, FAT32, exFAT, NTFS or EXT2 to EXT4. Up to four at a time, or one with several parts |
+| Installing | reads the file straight from the drive. Nothing is put on the SD card first, and the file on the drive stays |
+| Moving to another drive | copies, reads both files once more and compares them (if "Check Copied Files" is on), and only then deletes the original. Any fault, and the original stays |
+| Pulled out in the middle | whatever was going on stops and says so. A file that was half written has the name `.nxdrop.part`, and the next copy clears it away. Still, use **Eject**: only then is it certain that everything has been written |
+| Too large for FAT32, too little room | NXDrop says so before it starts |
+| NTFS drive of a Windows that is only asleep | isn't shown, so that the sleeping Windows loses nothing. Shut Windows down fully first: Restart, then switch it off |
+| Over the PC cable? | the drives are not shown in File Explorer: the console's port takes one cable at a time. In the browser they are |
+| Protected folders | that protection is for the SD card only. On a drive everything can be deleted |
+| Where are backups? | games in `NXDrop/Games`, saves in `NXDrop/Saves` on the drive |
+
 ## Updates
 | Step | What happens |
 |---|---|

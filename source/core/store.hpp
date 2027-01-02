@@ -25,6 +25,7 @@ struct Sink {
 struct Store {
     virtual ~Store() = default;
     virtual std::string label() = 0;                 // the drive's name in File Explorer
+    virtual bool present() { return true; }          // false: nothing is plugged in there
     virtual JobKind kind() { return JobKind::ToConsole; }
     virtual Err space(u64* total, u64* free) = 0;
     virtual Err list(const std::string& dir, std::vector<Entry>& out) = 0;
@@ -69,6 +70,10 @@ public:
     SdStore(RawFs& fs, Checker* checker) : fs_(fs), checker_(checker) {}
     std::string label() override { return "SD Card"; }
     Err space(u64* total, u64* free) override { return fs_.space(total, free); }
+    // Are both the same, byte for byte? Folders with everything in them.
+    Err same(const std::string& a, const std::string& b, const std::function<bool(u64)>& progress);
+    Err spaceAt(const std::string& path, u64* total, u64* free) { return fs_.spaceAt(path, total, free); }
+    u64 largest(const std::string& path) { return fs_.largest(path); }
     Err list(const std::string& dir, std::vector<Entry>& out) override;
     Err stat(const std::string& path, Entry& out) override { return fs_.stat(path, out); }
     std::string date(const std::string& path) override { return fs_.date(path); }

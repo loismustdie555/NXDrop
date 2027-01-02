@@ -1,4 +1,5 @@
-# NXDrop. Needs devkitPro with switch-dev, switch-sdl2, switch-sdl2_ttf, switch-sdl2_image, switch-curl, switch-zlib, switch-zstd.
+# NXDrop. Needs devkitPro with switch-dev, switch-sdl2, switch-sdl2_ttf, switch-sdl2_image, switch-curl, switch-zlib, switch-zstd, switch-ntfs-3g,
+# switch-lwext4, and libusbhsfs (see docs/BUILDING.md).
 # make: the program.  make check: the tests on the PC.  make dist: the zip for the SD card.
 export DEVKITPRO ?= /opt/devkitpro
 ifeq ($(wildcard $(DEVKITPRO)/libnx/switch.specs),)
@@ -17,7 +18,7 @@ endif
 OBJ := $(patsubst source/%,$(B)/%.o,$(basename $(SRC)))
 CXXFLAGS := $(ARCH) -std=gnu++20 -O2 -g -Wall -Wextra -Wno-missing-field-initializers -ffunction-sections -fdata-sections -D__SWITCH__ -DNXDROP_VERSION='"$(VERSION)"' \
 	$(DEF) -Isource -isystem $(DEVKITPRO)/libnx/include -isystem $(DEVKITPRO)/portlibs/switch/include
-LIBS := $(shell $(PKG) --static --libs SDL2_ttf SDL2_image sdl2 libcurl) -lz -lzstd -L$(DEVKITPRO)/libnx/lib -lnx -lm
+LIBS := -lusbhsfs -lntfs-3g -llwext4 $(shell $(PKG) --static --libs SDL2_ttf SDL2_image sdl2 libcurl) -lz -lzstd -L$(DEVKITPRO)/libnx/lib -lnx -lm
 
 all: out/NXDrop.nro
 elf: $(B)/NXDrop.elf

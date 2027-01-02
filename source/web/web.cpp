@@ -112,7 +112,7 @@ std::string fileHeader(const std::string& name) {
     return "attachment; filename=\"" + plain + "\"; filename*=UTF-8''" + coded;
 }
 
-int codeOf(Err e) { switch (e) { case Err::NotFound: return 404; case Err::Exists: case Err::Busy: return 409; case Err::Full: return 507; case Err::Protected: return 403; case Err::Ok: return 200; default: return 400; } }
+int codeOf(Err e) { switch (e) { case Err::NotFound: case Err::Gone: return 404; case Err::Exists: case Err::Busy: return 409; case Err::Full: return 507; case Err::Protected: return 403; case Err::Ok: return 200; default: return 400; } }
 const char* statusText(int c) { switch (c) { case 200: return "OK"; case 206: return "Partial Content"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden"; case 404: return "Not Found"; case 405: return "Method Not Allowed"; case 409: return "Conflict"; case 411: return "Length Required"; case 413: return "Content Too Large"; case 416: return "Range Not Satisfiable"; case 431: return "Request Header Fields Too Large"; case 507: return "Insufficient Storage"; default: return "Error"; } }
 
 }  // namespace
@@ -527,7 +527,9 @@ bool WebServer::enter(Conn& c, Request& r) {
 
 std::string WebServer::state() {
     const Hub::View v = hub_.view(12);
-    std::string o = "{\"name\":" + json(consoleName) + ",\"version\":" + json(NXDROP_VERSION) + ",\"waits\":" + json(waits ? waits() : "") + ",\"lang\":" + json(language()) + ",\"jobs\":[";
+    std::string there;
+    for (Store* s : drives_) there += s->present() ? '1' : '0';
+    std::string o = "{\"name\":" + json(consoleName) + ",\"version\":" + json(NXDROP_VERSION) + ",\"waits\":" + json(waits ? waits() : "") + ",\"lang\":" + json(language()) + ",\"drives\":\"" + there + "\",\"jobs\":[";
     bool first = true;
     auto add = [&](const Job& j) {
         static const char* const states[] = {"running", "finishing", "asking", "done", "checked", "failed", "cancelled", "damaged"};
@@ -549,8 +551,9 @@ bool WebServer::api(Conn& c, Request& r, Known&) {
         std::string o = "[";
         for (Store* s : drives_) {
             u64 total = 0, free = 0;
-            s->space(&total, &free);
-            o += std::string(o.size() > 1 ? "," : "") + "{\"label\":" + json(tr(s->label().c_str())) + ",\"total\":" + std::to_string(total) + ",\"free\":" + std::to_string(free) + "}";
+            const bool on = s->present();
+            if (on) s->space(&total, &free);
+            o += std::string(o.size() > 1 ? "," : "") + "{" + (on ? "\"on\":1," : "") + "\"label\":" + json(tr(s->label().c_str())) + ",\"total\":" + std::to_string(total) + ",\"free\":" + std::to_string(free) + "}";
         }
         return c.reply(200, o + "]", {}, r.keep);
     }
@@ -564,6 +567,7 @@ bool WebServer::api(Conn& c, Request& r, Known&) {
     const std::string path = r.q["p"];
     if (d >= drives_.size() || !goodPath(path)) { c.fail(400, "This name can't be used", false); c.swallow(std::min<u64>(r.length, 4 << 20)); return false; }
     Store& s = *drives_[d];
+    if (!s.present()) { c.fail(codeOf(Err::Gone), errText(Err::Gone), false); c.swallow(std::min<u64>(r.length, 4 << 20)); return false; }
     auto done = [&](Err e, const std::string& where) {
         if (e != Err::Ok) return c.fail(codeOf(e), errText(e), r.keep);
         if (changed) changed(&s, where);

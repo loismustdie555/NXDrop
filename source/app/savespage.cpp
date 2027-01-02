@@ -71,7 +71,7 @@ void Screens::savesPage(Rect r, bool active) {
     // two large fields: what most people come for
     const float half = (r.w - 14) / 2;
     const std::pair<const char*, std::pair<std::string, std::string>> top[2] = {
-        {"archive", {tr("Back Up All"), c_.saves.loading() && !n ? tr("Looking for saves...") : n ? trn("{} save to the SD card|{} saves to the SD card", size_t(n)) : tr("No saves on this console")}},
+        {"archive", {tr("Back Up All"), c_.saves.loading() && !n ? tr("Looking for saves...") : n ? !drives_.empty() ? saveCount(size_t(n)) : trn("{} save to the SD card|{} saves to the SD card", size_t(n)) : tr("No saves on this console")}},
         {"radio-tower", {tr("Send or Receive"), tr("To another console nearby")}}};
     int press = -9;                                            // nothing
     const Rect list{r.x, r.y + 134, r.w, r.h - 130};
@@ -109,7 +109,7 @@ void Screens::savesPage(Rect r, bool active) {
     }
     const float y = r.y + 112;
     g_.fit(saveMarks_.empty() ? tr("On this console") : trn("{} save selected|{} saves selected", saveMarks_.size()), r.x + 2, y, 19, saveMarks_.empty() ? l_.dim : l_.accent, Align::Left, r.w / 2 - 12);
-    if (!backups_.empty()) g_.fit(trn("{} backup on the SD card|{} backups on the SD card", backups_.size()), r.x + r.w - 2, y, 19, l_.dim, Align::Right, r.w / 2 - 12);
+    if (!backups_.empty()) g_.fit(drives_.empty() ? trn("{} backup on the SD card|{} backups on the SD card", backups_.size()) : trn("{} backup|{} backups", backups_.size()), r.x + r.w - 2, y, 19, l_.dim, Align::Right, r.w / 2 - 12);
     g_.rect({r.x, y + 18, r.w, 1}, l_.line);
 
     dragList({list.x, list.y, list.w, list.h}, saveScroll_, kSaveRow * float(n) + 8);
@@ -154,7 +154,7 @@ void Screens::savesPage(Rect r, bool active) {
     if (press == -2) {
         std::vector<SaveKey> all;
         for (const Saves::Row& x : saves_) all.push_back(x.key);
-        if (!all.empty()) c_.saves.startBackup(all);
+        if (!all.empty()) pickPlace(tr("Back up to"), [this, all](std::string place) { c_.saves.startBackup(all, place); });
     } else if (press == -1) transferMenu();
     else if (press >= 0 && press < n) saveMenu();
 }
@@ -167,7 +167,7 @@ void Screens::saveMenu() {
     Saves::Row r;
     const bool one = what.size() == 1 && c_.saves.find(what[0], &r);
     m->title = one ? r.game + (what[0].user ? ", " + who(r.user) : "") : saveCount(what.size());
-    add("archive", tr("Back Up"), [this, what] { if (c_.saves.startBackup(what)) saveMarks_.clear(); });
+    add("archive", tr("Back Up"), [this, what] { pickPlace(tr("Back up to"), [this, what](std::string place) { if (c_.saves.startBackup(what, place)) saveMarks_.clear(); }); });
     if (one && !c_.saves.backups(what[0]).empty()) add("archive-restore", tr("Restore a Backup"), [this, r] { pickBackup(r); });
     add("send", tr("Send to Another Console"), [this, what] { sendSaves(what); });
     if (one) add("info", tr("Details"), [this, r] {
@@ -237,6 +237,7 @@ void Screens::pickBackup(const Saves::Row& r) {
         std::string t = dateText(b.note.stamp, true);
         if (b.note.key.user != r.key.user) t += ", " + who(b.note.user);
         if (b.note.before) t += " (" + tr("automatic") + ")";
+        if (Volume v; driveAt(b.path, &v)) t += ", " + tr(v.name.c_str());
         m->items.push_back({b.note.before ? "history" : "archive-restore", t, [this, b, k = r.key] { askRestore(b, k); }, false});
     }
     if (!m->items.empty()) menu_ = std::move(m);
@@ -275,7 +276,7 @@ void Screens::backupMenu(const Backup& b) {
     m->title = b.note.game + ", " + shortDate(b.note.stamp);
     m->items.push_back({"archive-restore", tr("Restore"), [this, b] { pickUser(tr("Who shall get this save?"), b.note, [this, b](SaveKey k) { askRestore(b, k); }); }, false});
     m->items.push_back({"info", tr("Details"), [this, b] {
-        message(tr("Backup"), b.note.game + "\n" + (b.note.user.empty() ? "" : who(b.note.user) + ", ") + stampWords(b.note.stamp) + "\n" + (b.note.before ? tr("Made by itself before something was restored") : tr("Made by you")) + "\n" + sizeText(b.bytes) + "\n" + trf("In: {}", tr("SD Card") + parentPath(b.path)));
+        message(tr("Backup"), b.note.game + "\n" + (b.note.user.empty() ? "" : who(b.note.user) + ", ") + stampWords(b.note.stamp) + "\n" + (b.note.before ? tr("Made by itself before something was restored") : tr("Made by you")) + "\n" + sizeText(b.bytes) + "\n" + trf("In: {}", placeText(parentPath(b.path))));
     }, false});
     m->items.push_back({"trash-2", tr("Delete"), [this, b] {
         Dialog d;
@@ -291,7 +292,7 @@ void Screens::backupList(Rect r, bool active) {
     const int n = int(backups_.size());
     backupCur_ = std::clamp(backupCur_, 0, std::max(0, n - 1));
     g_.icon("history", r.x + 14, r.y + 14, 24, l_.dim);
-    g_.fit(tr("All backups on the SD card"), r.x + 36, r.y + 14, 20, l_.dim, Align::Left, r.w - 40);
+    g_.fit(drives_.empty() ? tr("All backups on the SD card") : tr("All backups on the SD card and on USB drives"), r.x + 36, r.y + 14, 20, l_.dim, Align::Left, r.w - 40);
     g_.rect({r.x, r.y + 34, r.w, 1}, l_.line);
     const Rect list{r.x, r.y + 40, r.w, r.h - 36};
     int press = -1;
@@ -319,13 +320,15 @@ void Screens::backupList(Rect r, bool active) {
         const Rect q{list.x, list.y + 2 + kSaveRow * float(i) - backupScroll_, list.w, kSaveRow};
         if (q.y > list.y + list.h) break;
         const Backup& b = backups_[size_t(i)];
+        Volume v;
+        const bool drive = driveAt(b.path, &v);
         const float m = q.y + kSaveRow / 2;
         const Rect pic{q.x + 12, m - 28, 56, 56};
         if (SDL_Texture* t = gameIcon(b.note.key.app)) g_.image(t, pic);
         else { g_.round(pic, 4, l_.bar); g_.icon("gamepad-2", pic.x + 28, m, 30, l_.dim); }
         const float w = g_.text(sizeText(b.bytes), q.x + q.w - 14, m + 14, 17, l_.dim, Align::Right);
         g_.text(b.note.game, q.x + 86, m - 13, 21, l_.text, Align::Left, q.w - 104);
-        g_.text((b.note.user.empty() ? "" : who(b.note.user) + ", ") + stampWords(b.note.stamp) + (b.note.before ? ", " + tr("automatic") : ""), q.x + 86, m + 14, 17, l_.dim, Align::Left, q.w - 120 - w);
+        g_.text((b.note.user.empty() ? "" : who(b.note.user) + ", ") + stampWords(b.note.stamp) + (b.note.before ? ", " + tr("automatic") : "") + (drive ? ", " + tr(v.name.c_str()) : ""), q.x + 86, m + 14, 17, l_.dim, Align::Left, q.w - 120 - w);
         g_.rect({q.x + 86, q.y + q.h - 1, q.w - 86, 1}, l_.line.fade(0.7f));
         if (active && i == backupCur_) focusRing({q.x + 4, q.y + 4, q.w - 8, q.h - 9});
     }

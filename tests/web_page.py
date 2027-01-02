@@ -88,6 +88,19 @@ with sync_playwright() as pw:
     for i in range(6): b_.evaluate('history.%s()' % random.choice(('back', 'forward')))
     b_.wait_for_timeout(700); want(b_.evaluate('location.hash===address(drive,dir)'), 'many at once: address and list agree')
     b_.close()
+    # a USB drive: it comes and goes by itself
+    u = tempfile.mkdtemp(); os.makedirs(u + '/Movies'); open(u + '/theirs.txt', 'w').write('x')
+    b_ = page(viewport={'width': 1180, 'height': 760}); b_.goto('http://127.0.0.1:%d/#k=%s' % (port, view()[2])); b_.wait_for_selector('.row:has-text("notes.txt")'); want(b_.locator('nav button').count() == 3, 'no drive yet')
+    tell('plug ' + u); b_.wait_for_selector('nav >> text=SanDisk Ultra'); want(b_.locator('.row:has-text("notes.txt")').count() == 1, 'still on the SD card')
+    b_.click('nav >> text=SanDisk Ultra'); here('SanDisk Ultra', 'the drive'); b_.click('.row:has-text("Movies") .n'); here('SanDisk Ultra/Movies', 'in'); want(b_.url.endswith('#usb1/Movies'), b_.url)
+    b_.set_input_files('#pick', [src + '/big.bin']); b_.wait_for_selector('.row:has-text("big.bin")'); want(open(u + '/Movies/big.bin', 'rb').read() == open(src + '/big.bin', 'rb').read(), 'uploaded to the drive')
+    b_.set_input_files('#pick', []); b_.set_input_files('#pick', [src + '/big.bin']); b_.wait_for_selector('dialog[open]'); b_.click('text=Keep Both'); b_.wait_for_selector('.row:has-text("big (2).bin")')
+    b_.click('.row:has-text("big (2).bin") .m'); b_.click('dialog >> text=Delete'); b_.click('dialog >> text=Delete >> nth=-1'); b_.wait_for_selector('.row:has-text("big (2).bin")', state='detached'); want(os.listdir(u + '/Movies') == ['big.bin'], 'deleted on the drive')
+    b_.click('#crumbs button:first-child'); here('SanDisk Ultra', 'top'); shot(b_, 'd-usb-drive')
+    with b_.expect_download() as dl: b_.click('.row:has-text("Movies") .m'); b_.click('dialog >> text=Download as ZIP')
+    want(dl.value.suggested_filename == 'Movies.zip', dl.value.suggested_filename); want('free' in b_.inner_text('nav small') and 'SD' not in b_.inner_text('nav small'), b_.inner_text('nav small'))
+    b_.reload(); here('SanDisk Ultra', 'reloaded'); tell('unplug'); here('SD Card', 'pulled out: back to the SD card'); want(b_.locator('nav button').count() == 3, 'the drive is gone from the side')
+    b_.evaluate('location.hash="#usb1/Movies"'); b_.wait_for_timeout(600); want(b_.locator('.none').count() == 1 or at() .startswith('SD Card'), 'an old address of a drive: ' + at()); b_.close()
     # every language: the page speaks it, fits, and deletes only after its own word
     import json
     words = lambda c: json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../romfs/lang/%s.json' % c, encoding='utf-8')) if c != 'en' else {}

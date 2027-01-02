@@ -24,6 +24,7 @@ constexpr size_t kBlock = 1024 * 1024;
 enum class Err {
     Ok, NotFound, Exists, Full, Protected, Unsupported, BadName, TooLarge, Busy, Damaged,
     CutOff, Cancelled, TooNew, OlderVersion, SystemTitle, Io,
+    Gone, DriveIo, Fat32, ReadOnly,             // only USB drives
 };
 
 // Short sentence for the screen.

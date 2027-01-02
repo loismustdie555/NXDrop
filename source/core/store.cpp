@@ -34,15 +34,15 @@ public:
         // One whole file wherever the card allows it; split only if it has to be.
         constexpr u64 kFatLimit = 0xFFFFFFFFull;
         Err e = Err::TooLarge;
-        if (known_) {
-            e = s_.fs_.create(part_, size_, false);
+        if (known_ || !s_.fs_.reserves(part_)) {
+            e = s_.fs_.create(part_, known_ ? size_ : 0, false);
             Entry in;
-            if (e == Err::Ok && (s_.fs_.stat(part_, in) != Err::Ok || in.size != size_)) {
+            if (e == Err::Ok && s_.fs_.reserves(part_) && (s_.fs_.stat(part_, in) != Err::Ok || in.size != size_)) {
                 s_.fs_.removeFile(part_);
                 e = Err::TooLarge;
             }
         }
-        if (e != Err::Ok && (!known_ || size_ >= kFatLimit)) {
+        if (e != Err::Ok && s_.fs_.reserves(part_) && (!known_ || size_ >= kFatLimit)) {
             s_.fs_.removeFile(part_);
             e = s_.fs_.create(part_, known_ ? size_ : 0, true);
         }
@@ -163,7 +163,8 @@ Err SdStore::rename(const std::string& from, const std::string& to) {
 Err SdStore::create(const std::string& path, u64 size, bool sizeKnown, std::unique_ptr<Sink>& out) {
     if (const Err e = checkNew(path); e != Err::Ok) return e;
     u64 total = 0, free = 0;
-    if (sizeKnown && fs_.space(&total, &free) == Err::Ok && size > free) return Err::Full;
+    if (sizeKnown && size > fs_.largest(path)) return Err::Fat32;
+    if (sizeKnown && fs_.spaceAt(path, &total, &free) == Err::Ok && size > free) return Err::Full;
     auto s = std::make_unique<FileSink>(*this, path, size, sizeKnown);
     if (const Err e = s->begin(); e != Err::Ok) return e;
     out = std::move(s);
@@ -175,8 +176,9 @@ Err SdStore::replace(const std::string& path, u64 size, std::unique_ptr<Sink>& o
     if (fs_.stat(path, old) != Err::Ok) return create(path, size, true, out);
     if (old.dir) return Err::Exists;
     if (isProtected(path)) return Err::Protected;
+    if (size > fs_.largest(path)) return Err::Fat32;
     u64 total = 0, free = 0;
-    if (fs_.space(&total, &free) == Err::Ok && size > free) return Err::Full;
+    if (fs_.spaceAt(path, &total, &free) == Err::Ok && size > free) return Err::Full;
     auto s = std::make_unique<FileSink>(*this, path, size, true, true);
     if (const Err e = s->begin(); e != Err::Ok) return e;
     out = std::move(s);
@@ -217,6 +219,33 @@ Err SdStore::copy(const std::string& from, const std::string& to, const std::fun
         if (!progress(got)) return Err::Cancelled;
     }
     return s->finish();
+}
+
+Err SdStore::same(const std::string& a, const std::string& b, const std::function<bool(u64)>& progress) {
+    Entry x, y;
+    if (const Err e = fs_.stat(a, x); e != Err::Ok) return e;
+    if (const Err e = fs_.stat(b, y); e != Err::Ok) return e;
+    if (x.dir != y.dir || x.size != y.size) return Err::Damaged;
+    if (x.dir) {
+        std::vector<Entry> kids;
+        if (const Err e = list(a, kids); e != Err::Ok) return e;
+        for (const Entry& k : kids) if (const Err e = same(joinPath(a, k.name), joinPath(b, k.name), progress); e != Err::Ok) return e;
+        return Err::Ok;
+    }
+    std::unique_ptr<RawFile> f, g;
+    if (const Err e = fs_.open(a, false, f); e != Err::Ok) return e;
+    if (const Err e = fs_.open(b, false, g); e != Err::Ok) return e;
+    AlignedBuffer p(2 * kBlock), q(2 * kBlock);
+    for (u64 at = 0; at < x.size;) {
+        const size_t n = size_t(std::min<u64>(p.size(), x.size - at));
+        size_t m = 0, k = 0;
+        if (const Err e = f->read(at, p.data(), n, &m); e != Err::Ok) return e;
+        if (const Err e = g->read(at, q.data(), n, &k); e != Err::Ok) return e;
+        if (m != n || k != n || memcmp(p.data(), q.data(), n)) return Err::Damaged;
+        at += n;
+        if (!progress(n)) return Err::Cancelled;
+    }
+    return Err::Ok;
 }
 
 // ---- checking ----
@@ -281,7 +310,7 @@ void Checker::run() {
         }
         if (known && !put_back) {
             if (crc == it.crc) hub_.amend(it.job, JobState::Checked);
-            else hub_.amend(it.job, JobState::Damaged, "Damaged on the SD card. Copy it again.");
+            else hub_.amend(it.job, JobState::Damaged, it.path.starts_with("/usb") && it.path.find(':') == 5 ? "Damaged on the USB drive. Copy it again." : "Damaged on the SD card. Copy it again.");
             if (crc != it.crc) logLine("check: %s differs (%08x, not %08x)", it.path.c_str(), crc, it.crc);
         }
         g.lock();

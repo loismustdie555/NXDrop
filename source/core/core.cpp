@@ -20,7 +20,7 @@ const char* errText(Err e) {
         case Err::Full:         return "Not enough free space";
         case Err::Protected:    return "Protected system folder (see Settings)";
         case Err::Unsupported:  return "This kind of file can't be installed";
-        case Err::BadName:      return "The name can't be used on the SD card";
+        case Err::BadName:      return "This name can't be used";
         case Err::TooLarge:     return "The file is too large";
         case Err::Busy:         return "In use by something else";
         case Err::Damaged:      return "The file is damaged";
@@ -30,6 +30,10 @@ const char* errText(Err e) {
         case Err::OlderVersion: return "A newer version is already installed";
         case Err::SystemTitle:  return "System software is never installed";
         case Err::Io:           return "The SD card reported an error";
+        case Err::Gone:         return "The USB drive isn't connected any more";
+        case Err::DriveIo:      return "The USB drive reported an error";
+        case Err::Fat32:        return "This drive is FAT32 and can't hold files over 4 GB. Format it as exFAT on a PC";
+        case Err::ReadOnly:     return "This USB drive can only be read";
     }
     return "Error";
 }

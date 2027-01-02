@@ -5,6 +5,7 @@
 #include "core/lang.hpp"
 #include "core/log.hpp"
 #include "platform/switch/console.hpp"
+#include "platform/switch/drives.hpp"
 #include "platform/switch/net.hpp"
 #include "platform/switch/saves.hpp"
 #include "platform/switch/sdfs.hpp"
@@ -123,6 +124,7 @@ int main(int, char**) {
             core.update.file = plat::ownFile();
             logLine("this file: %s", core.update.file.c_str());
             core.update.byItself(core.settings.updates);
+            DriveWatch drives(core.volumes);
             SwitchUsb usb(core.hub);
             AppletHookCookie hook;
             appletHook(&hook, onApplet, &usb);
@@ -135,7 +137,7 @@ int main(int, char**) {
                     for (SDL_Event e; SDL_PollEvent(&e);) quit |= e.type == SDL_QUIT;
                     if (quit) break;
                     screens.frame(plat::input());
-                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.saves.view().running || core.packer.working() || core.update.view().state == Updater::Loading || core.link.view().step != SaveLink::Off || core.web.view().active);
+                    plat::stayAwake(core.hub.view(0).link == Link::Connected || core.hub.busy() || core.jobs->view().running || core.saves.view().running || core.packer.working() || core.update.view().state == Updater::Loading || core.link.view().step != SaveLink::Off || core.web.view().active);
                 }
                 next = screens.startAfter;
             }
@@ -144,6 +146,7 @@ int main(int, char**) {
             usb.stop();
             usbThread.join();
             gfx.exit();
+            core.stopFiles();                                   // before the drives are let go
         }
         if (!next.empty() && !plat::startProgram(next)) logLine("can't start %s", next.c_str());
         networkExit();

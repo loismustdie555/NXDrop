@@ -3,6 +3,10 @@
 |---|---|---|
 | Knowledge of the USB descriptors and of the requests Windows uses: Atmosphere's **haze**; events and dates: **sys-haze** | liamwhite, Atmosphere-NX; ppkantorski, masagrator | GPL-2.0 |
 | **libnx**, crt0, devkitA64 | switchbrew, devkitPro | ISC and others |
+| **libusbhsfs** 0.2.10 (USB drives), unchanged, built with `BUILD_TYPE=GPL` from [commit 3b897ed](https://github.com/DarkMatterCore/libusbhsfs/commit/3b897ed6a79c910aa3f13693f17b80afb802b3b5) | DarkMatterCore, XorTroll, Rhys Koedijk | GPL-2.0 or later |
+| in it: **FatFs** R0.16 (FAT, exFAT) | ChaN | FatFs licence |
+| **NTFS-3G** | Tuxera, Szabolcs Szakacsits and others | GPL-2.0 or later |
+| **lwext4** (EXT2, 3, 4) | Grzegorz Kostka and others | BSD, parts GPL-2.0 |
 | **curl** (downloading an update) | Daniel Stenberg and others | curl licence |
 | SDL2, SDL2_ttf, SDL2_image | Sam Lantinga and others | zlib |
 | mesa (EGL, OpenGL), libdrm_nouveau | the mesa project, fincs | MIT |

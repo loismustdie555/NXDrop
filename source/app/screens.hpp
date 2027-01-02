@@ -48,6 +48,14 @@ private:
     void connectedView(Rect r, const Hub::View& v, bool active);
     void jobRow(Rect r, const Job& j);
     void filesPage(Rect r, bool active);
+    // USB drives (drivepage.cpp)
+    void driveNews();
+    void eject(const Volume& v);
+    void driveHelp();
+    bool driveAt(const std::string& path, Volume* v = nullptr);     // is this path on a USB drive that is there?
+    std::string placeText(const std::string& path);                 // "SD Card/Games", "SanDisk Ultra/Games"
+    void pickPlace(const std::string& title, std::function<void(std::string place)> then);      // SD card or a drive; asks only if there is a drive
+    bool isDriveRow(size_t i) const { return dir_ == "/" && Volumes::isDrive("/" + list_[i].name); }
     void wifiPage(Rect r, bool active);     // wifipage.cpp
     void codePicture(Rect r, const std::string& text);
     void nintendoBox();
@@ -135,7 +143,10 @@ private:
     std::string listError_;
     std::vector<std::string> clip_;
     bool clipCut_ = false, jobSeen_ = false;
-    u32 filesSeen_ = 0;
+    u32 filesSeen_ = 0, drivesSeen_ = 1;
+    std::vector<Volume> drives_;            // as of this picture
+    std::string ejected_;                   // the disk that was let go a moment ago
+    double firstAt_ = 0;
     double reloadedAt_ = 0;
 
     std::vector<Saves::Row> saves_;

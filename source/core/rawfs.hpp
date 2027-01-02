@@ -29,6 +29,9 @@ struct RawFs {
     virtual Err removeTree(const std::string& path) = 0;
     virtual Err rename(const std::string& from, const std::string& to, bool dir) = 0;
     virtual Err space(u64* total, u64* free) = 0;
+    virtual Err spaceAt(const std::string& path, u64* total, u64* free) { (void)path; return space(total, free); }
+    virtual bool reserves(const std::string& path) { (void)path; return true; }       // does create() set the size at once?
+    virtual u64 largest(const std::string& path) { (void)path; return ~0ull; }        // no file there can be larger
     // big: allow more than 4 GB on a FAT32 card (the console then splits the file by itself)
     virtual Err create(const std::string& path, u64 size, bool big) = 0;
     virtual Err open(const std::string& path, bool write, std::unique_ptr<RawFile>& out) = 0;

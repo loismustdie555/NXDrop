@@ -103,6 +103,7 @@ const T=(s,...a)=>fill(W[s]||s,a);
 const form=(l,n)=>/^(ja|ko|zh)/.test(l)?0:l==="fr"||l==="pt-BR"?+(n>1):l==="ru"?(n%10===1&&n%100!==11?0:n%10>1&&n%10<5&&(n%100<12||n%100>14)?1:2):+(n!==1);
 const N=(s,n,...a)=>{const t=W[s],f=(t||s).split("|");return fill(f[Math.min(form(t?lang:"en",n),f.length-1)],[n,...a])};
 const $=(s,e=document)=>e.querySelector(s),I={
+usb:'<circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>',
 card:'<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11zM6 16h.01M10 16h.01"/>',
 pack:'<path d="M16 16h6M19 13v6M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14M7.5 4.27l9 5.15M3.29 7 12 12l8.71-5M12 22V12"/>',
 save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
@@ -118,8 +119,8 @@ icon=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 const esc=s=>s.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),enc=encodeURIComponent;
 const size=n=>n<1000?n+" "+T("B"):n<1e6?(n/1024).toFixed(0)+" "+T("KB"):n<1e9?(n/1048576).toFixed(n<1e7?1:0).replace(".",T("."))+" "+T("MB"):(n/1073741824).toFixed(2).replace(".",T("."))+" "+T("GB");
 const date=t=>{const m=/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/.exec(t||"");if(!m)return"";return new Date(m[1],m[2]-1,m[3],m[4],m[5]).toLocaleString(lang==="en"?"en-US":lang,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})};
-const join=(d,n)=>d==="/"?"/"+n:d+"/"+n,isPic=n=>/\.(jpe?g|png|gif|bmp|webp|mp4)$/i.test(n),isTitle=n=>/\.(nsp|nsz|xci|xcz)$/i.test(n);
-let drives=[],drive=0,dir="/",items=[],sel=new Set(),moves=[],moving=false,seen="",inside=false,loads=0,lost=0;
+const join=(d,n)=>d==="/"?"/"+n:d+"/"+n,isPic=n=>/\.(jpe?g|png|gif|bmp|webp|mp4)$/i.test(n),isTitle=n=>/\.(nsp|nsz|xci|xcz)$/i.test(n),plain=d=>d===0||d>2;      // plain: ordinary files, on the SD card or a USB drive
+let drives=[],drive=0,dir="/",items=[],sel=new Set(),moves=[],moving=false,seen="",plugged="",inside=false,loads=0,lost=0;
 
 async function call(method,path,query={},more={}){
   const q=Object.entries(query).map(([k,v])=>k+"="+enc(v)).join("&");
@@ -147,20 +148,21 @@ async function enter(again){
     if(j.ask)door(T("Press \"{}\" on the console",T("Allow")),T("The console shows the same number."),j.ask);else door(T("One moment..."),T("The console is asking about another device."));
     await sleep(900)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-async function start(){drives=await call("GET","drives");$("nav").innerHTML=drives.map((d,i)=>`<button data-i="${i}">${icon(["card","pack","save"][i])}<span>${esc(d.label)}</span></button>`).join("")+"<small></small>";space();await open(drive,dir)}
-function space(){const s=$("nav small");if(s&&drives[0])s.textContent=T("{} free on the SD Card",size(drives[0].free))}
+async function sides(){drives=await call("GET","drives");plugged=drives.map(d=>d.on?1:0).join("");$("nav").innerHTML=drives.map((d,i)=>d.on?`<button data-i="${i}"${i===drive?' class="on"':""}>${icon(["card","pack","save"][i]||"usb")}<span>${esc(d.label)}</span></button>`:"").join("")+"<small></small>";space()}
+async function start(){await sides();if(drives[drive]&&drives[drive].on)await open(drive,dir);else await open(0,"/")}
+function space(){const s=$("nav small"),d=drives[drive>2?drive:0];if(s&&d)s.textContent=drive>2?(d.total?T("{} free",size(d.free)):""):T("{} free on the SD Card",size(d.free))}
 $("nav").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.i,"/")};
 
 // ---- back and forward ----
 // Every folder has its own address behind the "#", so the browser's buttons, mouse keys and swipes work, and so does reloading.
-const kinds=["card","games","saves"],scrolls=new Map();let step=0,quiet=false;
+const kinds=["card","games","saves","usb1","usb2","usb3","usb4"],scrolls=new Map();let step=0,quiet=false;
 const address=(d,p)=>"#"+kinds[d]+(p==="/"?"":p.split("/").map(enc).join("/"));
 function fromAddress(){
   let m=/^#(\w+)((?:\/[^/]+)*)\/?$/.exec(location.hash),p="/";const d=m?kinds.indexOf(m[1]):-1;
   if(d<0)return[0,"/"];
   try{p=decodeURIComponent(m[2])||"/"}catch(e){}
-  return[d,d?"/":p]}
-const title=()=>{document.title=(dir!=="/"?dir.slice(dir.lastIndexOf("/")+1):drive?drives[drive].label:$("#name").textContent||T("Files"))+" - NXDrop"};
+  return[d,plain(d)?p:"/"]}
+const title=()=>{document.title=(dir!=="/"?dir.slice(dir.lastIndexOf("/")+1):drive&&drives[drive]?drives[drive].label:$("#name").textContent||T("Files"))+" - NXDrop"};
 function go(d,p){
   if(d===drive&&p===dir)return open(d,p);
   scrolls.set(step,$("#list").scrollTop);for(const k of scrolls.keys())if(k>step)scrolls.delete(k);
@@ -181,7 +183,7 @@ addEventListener("popstate",e=>{
 async function open(d,p,at){
   const n=++loads,top=at!==undefined?at:drive===d&&dir===p?$("#list").scrollTop:0;drive=d;dir=p;sel.clear();title();
   if(location.hash!==address(d,p))history.replaceState({step},"",address(d,p));
-  document.querySelectorAll("nav button").forEach((b,i)=>b.classList.toggle("on",i===d));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",+b.dataset.i===d));space();
   tools();
   if(d===1){$("#list").innerHTML=dropBox("pack",T("Drop games here"),T("NSP, NSZ, XCI or XCZ. The console asks before it installs anything."),T("Choose Files"));items=[];return}
   let all;try{all=await call("GET","list",{d,p})}catch(e){if(n!==loads||e.message==="out")return;if(p!=="/"&&!(e instanceof TypeError))return open(d,parent(p));items=[];$("#list").innerHTML=`<div class="none">${esc(e instanceof TypeError?T("The console can't be reached"):e.message)}</div>`;tools();return}
@@ -200,8 +202,8 @@ function tools(){
   let c=`<button data-p="/">${esc(drives[drive]?drives[drive].label:"")}</button>`,p="";
   for(const x of dir.split("/").filter(Boolean)){p+="/"+x;c+=`<i>›</i><button data-p="${esc(p)}">${esc(x)}</button>`}
   
-  t.innerHTML=`<div id="crumbs">${n?`<b style="font-weight:500">${esc(N("{} selected|{} selected",n))}</b>`:c}</div>`+(n?`${n<items.length?`<button class="b" data-a="every">${T("Select All")}</button>`:""}<button class="b" data-a="down">${icon("down")}${T("Download")}</button>${drive?"":`<button class="b bad" data-a="del">${icon("bin")}${T("Delete")}</button>`}<button class="b" data-a="none">${T("Cancel")}</button>`:
-   drive===0?`<button class="b" data-a="new" aria-label="${T("New Folder")}">${icon("plus")}<span>${T("New Folder")}</span></button><button class="b main" data-pick>${icon("up")}${T("Upload")}</button>`:drive===2&&items.length?`<button class="b" data-a="all">${icon("down")}${T("Download All")}</button>`:"")}
+  t.innerHTML=`<div id="crumbs">${n?`<b style="font-weight:500">${esc(N("{} selected|{} selected",n))}</b>`:c}</div>`+(n?`${n<items.length?`<button class="b" data-a="every">${T("Select All")}</button>`:""}<button class="b" data-a="down">${icon("down")}${T("Download")}</button>${!plain(drive)?"":`<button class="b bad" data-a="del">${icon("bin")}${T("Delete")}</button>`}<button class="b" data-a="none">${T("Cancel")}</button>`:
+   plain(drive)?`<button class="b" data-a="new" aria-label="${T("New Folder")}">${icon("plus")}<span>${T("New Folder")}</span></button><button class="b main" data-pick>${icon("up")}${T("Upload")}</button>`:drive===2&&items.length?`<button class="b" data-a="all">${icon("down")}${T("Download All")}</button>`:"")}
 $("#tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if("pick"in b.dataset)return pick();if(b.dataset.p)return go(drive,b.dataset.p);
   const a=b.dataset.a;if(a==="new")newFolder();else if(a==="none"){sel.clear();show()}else if(a==="every"){items.forEach(x=>sel.add(x.n));show()}else if(a==="down")download([...sel]);else if(a==="all")download(items.map(x=>x.n));else if(a==="del")del([...sel])};
@@ -215,7 +217,7 @@ $("#list").onclick=e=>{
 const url=(n,v)=>`/api/file?d=${drive}&p=${enc(join(dir,n))}${v?"&view=1":""}`;
 const look=n=>window.open(url(n,1),"_blank","noopener");
 async function download(names){
-  if(!drive&&(names.length>1||items.some(x=>x.n===names[0]&&x.d)))return zip(names);
+  if(plain(drive)&&(names.length>1||items.some(x=>x.n===names[0]&&x.d)))return zip(names);
   for(const n of names){const x=items.find(i=>i.n===n);if(!x||x.d)continue;const a=document.createElement("a");a.href=url(n);a.download=n;document.body.append(a);a.click();a.remove();await sleep(700)}sel.clear();show()}
 
 // Folders, or more than one file: the console sends one ZIP.
@@ -235,8 +237,8 @@ function ask(h,p,buttons,extra="",word=""){return new Promise(done=>{
   if(word){const b=$(".foot button:last-child",box),t=()=>{b.disabled=i.value.trim().toLowerCase()!==word};i.oninput=t;t()}})}
 const tell=(h,p)=>ask(h,p,[T("OK")]);
 function menu(x){
-  const o=[];if(!x.d){if(isPic(x.n))o.push(["eye",T("View"),()=>look(x.n)]);o.push(["down",T("Download"),()=>download([x.n])])}else if(!drive)o.push(["down",T("Download as ZIP"),()=>download([x.n])]);
-  if(!drive)o.push(["pen",T("Rename"),()=>rename(x)],["bin",T("Delete"),()=>del([x.n])]);
+  const o=[];if(!x.d){if(isPic(x.n))o.push(["eye",T("View"),()=>look(x.n)]);o.push(["down",T("Download"),()=>download([x.n])])}else if(plain(drive))o.push(["down",T("Download as ZIP"),()=>download([x.n])]);
+  if(plain(drive))o.push(["pen",T("Rename"),()=>rename(x)],["bin",T("Delete"),()=>del([x.n])]);
   box.innerHTML=`<h2>${esc(x.n)}</h2><div class="menu" style="margin-top:16px">${o.map((b,i)=>`<button data-i="${i}">${icon(b[0])}${b[1]}</button>`).join("")}</div><div class="foot"><button>${T("Cancel")}</button></div>`;
   let act;box.onclose=()=>{box.onclose=null;if(act)act()};box.onclick=e=>{const b=e.target.closest("button");if(b||e.target===box){box.onclick=null;if(b&&b.dataset.i)act=o[+b.dataset.i][2];box.close()}};box.showModal()}
 const wrong=n=>!n||n==="."||n===".."||/[\\/:*?"<>|\x00-\x1f]/.test(n)||/[. ]$/.test(n);
@@ -276,10 +278,10 @@ async function send(list){
   const d=drive,at=dir;if(!list.length)return;
   if(d===1){const bad=list.filter(x=>x.f&&!isTitle(x.path));list=list.filter(x=>x.f&&isTitle(x.path));if(bad.length)await tell(N("{} file was left out|{} files were left out",bad.length),T("Only NSP, NSZ, XCI and XCZ can be installed."))}
   if(d===2){const bad=list.filter(x=>x.f&&!/\.zip$/i.test(x.path));list=list.filter(x=>x.f&&/\.zip$/i.test(x.path));if(bad.length)await tell(N("{} file was left out|{} files were left out",bad.length),T("A save is a ZIP file."))}
-  if(d)for(const x of list)x.path=x.path.split("/").pop();
+  if(!plain(d))for(const x of list)x.path=x.path.split("/").pop();
   // Names that are taken: ask once, for all of them if wanted.
   let rule=0;const have=new Map();
-  if(!d)for(const x of list){if(!x.f)continue;const full=join(at,x.path),p=parent(full),n=full.slice(full.lastIndexOf("/")+1);
+  if(plain(d))for(const x of list){if(!x.f)continue;const full=join(at,x.path),p=parent(full),n=full.slice(full.lastIndexOf("/")+1);
     if(!have.has(p))have.set(p,await call("GET","list",{d,p}).then(l=>new Map(l.map(i=>[i.n.toLowerCase(),i]))).catch(()=>new Map()));
     const there=have.get(p).get(n.toLowerCase());if(!there){continue}
     let r=rule;if(!r){const[b,i]=await ask(T("\"{}\" is there already",n),there.d?T("There is a folder with this name."):"",[T("Skip"),T("Keep Both"),...(there.d?[]:[T("Replace")])],`<label><input type="checkbox"> ${esc(T("Do the same for all others"))}</label>`);r=b+1;if(i&&i.checked)rule=r}
@@ -322,6 +324,7 @@ addEventListener("beforeunload",e=>{if(moving)e.preventDefault()});
 async function watch(){for(;;){await sleep(document.hidden&&!moving?4000:1200);if(!inside)continue;
   try{const s=await call("GET","state");if(lost)open(drive,dir);if(lost>1&&$("#door").classList.contains("hide")===false){$("#door").classList.add("hide");$("main").classList.remove("hide")}lost=0;
     $("#name").textContent=s.name;title();if(s.lang!==lang&&!moving&&!box.open&&!sel.size)return location.reload();const w=$("#waits");w.style.display=s.waits?"flex":"none";$("span",w).textContent=s.waits;
+    if(plugged&&s.drives!==plugged&&!box.open){await sides();if(!drives[drive].on){sel.clear();await open(0,"/")}}
     const now=s.jobs.map(j=>j.id+j.state).join();if(seen&&now!==seen&&!moving&&!sel.size&&!box.open&&drive!==1)open(drive,dir);seen=now}
   catch(e){if(e.message!=="out"&&++lost===3)door(T("The console can't be reached"),T("Is NXDrop still open there, and is this device on the same Wi-Fi?")+" "+T("This page goes on by itself."))}}}
 $("#door h1").textContent=T("Connecting...");$("#moves h3 button").textContent=T("Clear");$("nav").setAttribute("aria-label",T("Drives"));

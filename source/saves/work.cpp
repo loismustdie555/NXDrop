@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "saves/saves.hpp"
+#include "core/volumes.hpp"
 #include "core/hash.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
@@ -158,7 +159,7 @@ Err SaveWork::pack(const SaveKey& k, const SaveNote& n, const std::string& to, b
         if ((e = readTree(*fs, t)) != Err::Ok) return cannotRead(e);
         if (t.files.empty()) return fail(Err::NotFound, "The save is empty");
         u64 total = 0, free = 0;
-        if (card.space(&total, &free) == Err::Ok && free < t.bytes + 4 * 1024 * 1024) return fail(Err::Full, "The SD card is full. The backup needs " + sizeText(t.bytes));
+        if (card.spaceAt(to, &total, &free) == Err::Ok && free < t.bytes + 4 * 1024 * 1024) return fail(Err::Full, (Volumes::slotOf(to) ? "The USB drive is full. The backup needs " : "The SD card is full. The backup needs ") + sizeText(t.bytes));
         card.removeFile(part);
         std::unique_ptr<RawFile> out;
         if ((e = card.create(part, 0, false)) == Err::Ok) e = card.open(part, true, out);
@@ -205,7 +206,7 @@ Err SaveWork::pack(const SaveKey& k, const SaveNote& n, const std::string& to, b
         if (e == Err::Ok && files != sums.size()) e = Err::Damaged;
     }
     if (e == Err::Ok) { card.removeFile(to); e = card.rename(part, to, false); }
-    if (e != Err::Ok) { card.removeFile(part); return fail(e, "The backup is not the same as the save. The SD card may be faulty"); }
+    if (e != Err::Ok) { card.removeFile(part); return fail(e, Volumes::slotOf(to) ? "The backup is not the same as the save. The USB drive may be faulty" : "The backup is not the same as the save. The SD card may be faulty"); }
     return Err::Ok;
 }
 

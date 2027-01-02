@@ -1,6 +1,7 @@
 // NXDrop. The formats are documented on switchbrew.org: NSP is a "PFS0", XCI a card's head with lists of the kind "HFS0".
 // SPDX-License-Identifier: GPL-2.0-only
 #include "install/pack.hpp"
+#include "core/volumes.hpp"
 #include "core/lang.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
@@ -381,11 +382,14 @@ bool Packer::start(const Wanted& want) {
     return true;
 }
 
+namespace { std::string writing(Err e, const std::string& path) { return !Volumes::slotOf(path) ? "Writing to the SD Card failed" : e == Err::Gone || e == Err::Full ? errText(e) : "Writing to the USB drive failed"; } }
+
 void Packer::write(Wanted w) {
     std::unique_ptr<Shelf> s;
     std::string why, path;
     if (const Err e = make_(s, &why); e != Err::Ok) return fail(e, why);
-    for (const char* d : {"/switch", "/switch/NXDrop", kDir}) card_.mkdir(d);
+    const std::string dir = dirOn(w.place);
+    for (const std::string& d : w.place.empty() ? std::vector<std::string>{"/switch", "/switch/NXDrop", dir} : std::vector<std::string>{w.place + "/NXDrop", dir}) card_.mkdir(d);
     u32 crc = 0;
     u64 size = 0;
     Err e = Err::Ok;
@@ -406,7 +410,7 @@ void Packer::write(Wanted w) {
             const std::string id = (stem.empty() ? "[" : " [") + idText(v_.game.id) + "]";
             Entry there;
             for (int i = 1; i < 1000; i++) {
-                path = std::string(kDir) + "/" + stem + id +(i == 1 ? "" : " (" + std::to_string(i) + ")") + (w.card ? ".xci" : ".nsp");
+                path = dir + "/" + stem + id +(i == 1 ? "" : " (" + std::to_string(i) + ")") + (w.card ? ".xci" : ".nsp");
                 if (card_.stat(path, there) != Err::Ok) break;
             }
         }
@@ -418,7 +422,7 @@ void Packer::write(Wanted w) {
         }
     }
     if (e != Err::Ok) return fail(e, why);
-    if (onCardChanged) onCardChanged(kDir);
+    if (onCardChanged) onCardChanged(dir);
     logLine("pack: %s, %llu bytes", path.c_str(), (unsigned long long)size);
     {
         std::lock_guard g(m_);
@@ -431,8 +435,9 @@ void Packer::write(Wanted w) {
     e = compare(path, size, crc);
     if (e != Err::Ok && e != Err::Cancelled) {
         card_.remove(path);
-        if (onCardChanged) onCardChanged(kDir);
-        return fail(Err::Damaged, "The SD card didn't keep the file as it was written. It was deleted again");
+        if (onCardChanged) onCardChanged(dir);
+        if (e == Err::Gone) return fail(e, errText(e));
+        return fail(Err::Damaged, w.place.empty() ? "The SD card didn't keep the file as it was written. It was deleted again" : "The USB drive didn't keep the file as it was written. It was deleted again");
     }
     logLine("pack: %s", e == Err::Ok ? "checked" : "not checked");
     std::lock_guard g(m_);
@@ -443,7 +448,7 @@ Err Packer::copy(Shelf& s, const Plan& p, const std::string& path, u32* crc, std
     std::unique_ptr<Sink> sink;
     if (const Err e = card_.create(path, p.size, true, sink); e != Err::Ok) {
         u64 total = 0, free = 0;
-        if (e == Err::Full && card_.space(&total, &free) == Err::Ok) why = "Needs " + sizeText(p.size) + ", but the SD Card has only " + sizeText(free) + " free";
+        if (e == Err::Full && card_.spaceAt(path, &total, &free) == Err::Ok) why = "Needs " + sizeText(p.size) + (path.starts_with(kDir) ? ", but the SD Card has only " : ", but the USB drive has only ") + sizeText(free) + " free";
         return e;
     }
     WriteBehind out(*sink);
@@ -453,7 +458,7 @@ Err Packer::copy(Shelf& s, const Plan& p, const std::string& path, u32* crc, std
     auto push = [&](const u8* d, size_t n) -> Err {
         *crc = crc32(*crc, d, n);
         at += n;
-        if (const Err e = out.push(d, n); e != Err::Ok) { why = "Writing to the SD Card failed"; return e; }
+        if (const Err e = out.push(d, n); e != Err::Ok) { why = writing(e, path); return e; }
         std::lock_guard g(m_);
         v_.done = at;
         return Err::Ok;
@@ -504,7 +509,7 @@ Err Packer::copy(Shelf& s, const Plan& p, const std::string& path, u32* crc, std
     if (const Err e = fill(p.size); e != Err::Ok) return e;
     Err e = out.drain();
     if (e == Err::Ok) e = sink->finish();
-    if (e != Err::Ok) why = "Writing to the SD Card failed";
+    if (e != Err::Ok) why = writing(e, path);
     return e;
 }
 
